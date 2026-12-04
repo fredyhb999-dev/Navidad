@@ -607,7 +607,9 @@ body.tv .tv-der{background:rgba(0,0,0,.3)}
   color:var(--cream);
   background:
     linear-gradient(180deg,rgba(5,28,18,.82),rgba(5,28,18,.76) 55%,rgba(5,28,18,.66)),
-    url("fondo-carta.jpg") center/100% 100% no-repeat;
+    url("fondo-carta-arriba.jpg") top center/100% auto no-repeat,
+    url("fondo-carta-abajo.jpg") bottom center/100% auto no-repeat,
+    #5fae01;
   box-shadow:var(--shadow),0 0 0 1px rgba(216,168,78,.24),0 0 46px rgba(216,168,78,.10);
 }
 .letter::before{background:linear-gradient(90deg,transparent,rgba(216,168,78,.35),transparent)}
