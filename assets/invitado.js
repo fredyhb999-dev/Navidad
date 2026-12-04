@@ -232,7 +232,6 @@ function pantallaCarta() {
       ${bloqueMision()}
       ${bloqueCastigo()}
       ${marcadorCorto()}
-      <button class="seal ghost" id="cambiarYo" type="button">No soy ${esc(yo)}</button>
     </article>`;
 }
 
@@ -277,7 +276,6 @@ function pantallaVoto(r) {
       <h2>${esc(tituloVoto(r))}</h2>
       ${revelando ? cuerpoRevelacion(r) : cuerpoVotacion(r)}
       ${bloqueCastigo()}
-      <button class="seal ghost" id="cambiarYo" type="button">No soy ${esc(yo)}</button>
     </article>`;
 }
 
