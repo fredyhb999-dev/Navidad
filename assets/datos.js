@@ -88,6 +88,76 @@ const CONTENIDO = {
   ]
 };
 
+/* ============================================================
+   Rondas de votación
+   Los pecados son fijos. Cualidades y apodos se sortean del
+   banco: se usan tantos como invitados haya esa noche.
+   ============================================================ */
+
+const BANCO_VOTOS = {
+  pecados: [
+    "Soberbia",
+    "Avaricia",
+    "Lujuria",
+    "Ira",
+    "Gula",
+    "Envidia",
+    "Pereza"
+  ],
+
+  cualidades: [
+    "El/La Hipócrita",
+    "El/La Falso(a)",
+    "El/La Que Se Hace el Santo",
+    "El/La Cínico(a)",
+    "El/La Metido(a)",
+    "El/La Chismoso(a)",
+    "El/La Lambiscón(a)",
+    "El/La Mano Larga",
+    "El/La Que Pide Prestado y No Devuelve",
+    "El/La Calenturiento(a)",
+    "El/La Celoso(a)",
+    "El/La Dramático(a)",
+    "El/La Exagerado(a)",
+    "El/La Que Se Ofende por Todo",
+    "El/La Llorón(a)",
+    "El/La Que Nunca Acepta que se Equivocó",
+    "El/La Que Solo Habla de Sí Mismo(a)",
+    "El/La Insoportable",
+    "El/La Que No Aguanta Dos Copas",
+    "El/La Sabelotodo"
+  ],
+
+  apodos: [
+    "Rey/Reina del Sofá",
+    "El/La Muerto(a) de Hambre",
+    "El/La Que Solo Aparece para Comer",
+    "El/La Que Llega Tarde y con Sed",
+    "El/La Que Se Va sin Despedirse",
+    "El/La Que Critica la Comida y Repite",
+    "El/La Que No Suelta el Celular",
+    "El/La Que Arma el Drama",
+    "El/La Que Pone la Música y Nadie la Aguanta",
+    "El/La Que Se Cree el Alma de la Fiesta",
+    "El/La Fantasma",
+    "El/La Abogado(a) del Diablo",
+    "El/La Chismógrafo(a) de la Familia",
+    "El/La Detective",
+    "El/La Bombero(a)",
+    "El/La Gerente del Ponche",
+    "El/La Primo(a) de Nadie",
+    "El/La Camarógrafo(a)",
+    "El/La Crítico(a) Gastronómico(a)",
+    "El/La Que Nunca Trae Nada"
+  ]
+};
+
+const NOMBRES_VOTO = {
+  pecados: "Los siete pecados",
+  cualidades: "Cualidades y defectos",
+  apodos: "Apodos"
+};
+
 /* Cuánto contenido pide cada cantidad de invitados. */
 const NECESITA = {
   locuras: n => n,

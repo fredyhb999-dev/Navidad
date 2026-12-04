@@ -104,6 +104,7 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px cla
 .clock{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px auto 16px;width:fit-content;padding:6px 14px;border:1px solid rgba(124,31,42,.2);border-radius:999px;background:rgba(124,31,42,.05);color:var(--wine);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1rem;font-weight:700;font-variant-numeric:tabular-nums}
 .clock.corto{color:#a3262f;border-color:rgba(163,38,47,.35);background:rgba(163,38,47,.06)}
 .clock span{font-family:"Nunito Sans",sans-serif;font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.clock.voto b{font-family:"Nunito Sans",sans-serif;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
 .round-tag{display:inline-block;background:var(--wine);color:var(--cream);font-size:.6rem;font-weight:800;letter-spacing:.12em;padding:5px 10px;border-radius:3px;text-transform:uppercase}
 .letter h2{font-family:Fraunces,serif;font-size:1.45rem;line-height:1.15;margin:10px 0 16px;color:var(--ink);font-weight:600}
 .step{display:flex;gap:12px;padding:13px 0;border-top:1px dashed rgba(90,60,30,.18)}
@@ -159,6 +160,7 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px cla
 .admin-head p{margin:4px 0 0;font-size:.76rem;color:rgba(246,236,217,.6)}
 .admin-clock{text-align:right}
 .admin-clock b{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:2.2rem;line-height:1;font-variant-numeric:tabular-nums;color:var(--gold-2)}
+.admin-clock b.voto{font-family:"Nunito Sans",sans-serif;font-size:1.05rem;letter-spacing:.18em;text-transform:uppercase;padding-top:10px}
 .admin-clock span{font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(246,236,217,.55)}
 
 .controls{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
@@ -455,3 +457,119 @@ body.tv{overflow:hidden;height:100vh;background:
   .tv-der{display:none}
   .tv-lobby{grid-template-columns:1fr;justify-items:center;text-align:center;gap:24px}
 }
+
+/* ============================================================
+   Rondas de votación
+   ============================================================ */
+
+.pill.vote{background:rgba(124,31,42,.42);color:#f7d9a6}
+
+/* --- papeleta del invitado --- */
+.voto-paso{display:flex;flex-direction:column;gap:4px;margin:10px 0 12px}
+.voto-paso span{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.voto-cat{font-family:Fraunces,serif;font-size:1.35rem;line-height:1.1;color:var(--wine);margin:0 0 4px;text-align:center}
+.voto-lista{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.voto-lista button{
+  border:1px solid rgba(90,60,30,.22);background:#fffdf7;border-radius:10px;
+  padding:13px 8px;font-weight:800;color:var(--ink);font-size:.84rem;cursor:pointer;
+  transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.voto-lista button:hover{border-color:var(--wine);color:var(--wine)}
+.voto-lista button.on{background:var(--wine);border-color:var(--wine);color:var(--cream)}
+.voto-nav{display:flex;gap:8px;justify-content:space-between;margin-top:14px}
+.voto-nav .seal{margin-top:0}
+
+.voto-revista{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.voto-revista li{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;border-radius:9px;background:rgba(90,60,30,.05);border:1px solid rgba(90,60,30,.12)}
+.voto-revista .cat{font-size:.72rem;font-weight:800;color:var(--ink-2);flex:1;min-width:0}
+.voto-revista button{border:1px solid rgba(124,31,42,.3);background:#fffdf7;color:var(--wine);border-radius:8px;padding:6px 9px;font-size:.74rem;font-weight:800;cursor:pointer;max-width:46%}
+.voto-revista button.falta{border-style:dashed;color:var(--muted)}
+
+.revela{text-align:center;padding:8px 0 4px}
+.revela-cat{font-family:Fraunces,serif;font-size:1.2rem;color:var(--wine);margin:6px 0 0;letter-spacing:.02em}
+.revela-nombre{font-family:Fraunces,serif;font-size:1.9rem;line-height:1.05;color:var(--ink);margin:12px 0 2px;animation:aparece .4s ease both;word-break:break-word}
+@keyframes aparece{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.revela-espera{font-family:Fraunces,serif;font-size:2.2rem;color:var(--muted);letter-spacing:.3em;margin:12px 0 2px}
+.revela-lista{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.revela-lista li{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:8px;background:rgba(90,60,30,.05);font-size:.8rem}
+.revela-lista .cat{color:var(--ink-2);font-weight:700;text-align:left}
+.revela-lista b{color:var(--wine);text-align:right}
+
+.titulos{margin:14px 0 0;padding:12px;border-radius:10px;background:rgba(216,168,78,.14);border:1px solid rgba(160,110,30,.3)}
+.titulos>b{display:block;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:#8a5f14;margin-bottom:6px}
+.titulos ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:5px}
+.titulos li{font-size:.74rem;font-weight:800;color:var(--wine);background:rgba(255,255,255,.55);border-radius:999px;padding:4px 9px}
+
+/* --- panel del organizador --- */
+.cuenta-voto{font-size:.8rem;color:rgba(246,236,217,.75);margin-top:8px}
+.cuenta-voto b{font-family:Fraunces,serif;font-size:1.3rem;color:var(--gold-2)}
+.voto-cats{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+.voto-cats span{font-size:.66rem;font-weight:800;padding:4px 8px;border-radius:999px;background:rgba(216,168,78,.1);border:1px solid rgba(216,168,78,.25);color:rgba(246,236,217,.8)}
+
+.titulos-noche{margin-top:16px;padding-top:14px;border-top:1px solid rgba(216,168,78,.25)}
+.titulos-noche h3{font-family:Fraunces,serif;font-size:1rem;color:var(--gold-2);margin:0 0 4px;display:flex;justify-content:space-between;gap:10px}
+.titulos-noche h3 span{font-family:"Nunito Sans",sans-serif;font-size:.6rem;color:rgba(246,236,217,.45)}
+.titulos-noche .micro{color:rgba(246,236,217,.45)}
+.titulos-ronda{margin-top:12px}
+.titulos-ronda>b{display:block;font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(246,236,217,.5);margin-bottom:5px}
+.titulos-ronda ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.titulos-ronda li{display:flex;justify-content:space-between;gap:12px;padding:6px 9px;border-radius:8px;background:rgba(0,0,0,.2);font-size:.76rem}
+.titulos-ronda li span{color:rgba(246,236,217,.7);flex:1;min-width:0}
+.titulos-ronda li b{color:var(--gold-2);text-align:right}
+
+/* --- tele --- */
+.tv-cuenta{display:flex;align-items:baseline;gap:12px;margin-top:18px}
+.tv-cuenta b{font-family:Fraunces,serif;font-size:clamp(2.4rem,5vw,4.4rem);line-height:1;color:var(--gold-2)}
+.tv-cuenta span{font-size:clamp(.9rem,1.5vw,1.2rem);color:rgba(246,236,217,.7)}
+.tv-barra{height:10px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:14px;max-width:520px}
+.tv-barra i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#b23a2e);transition:width .4s ease}
+.tv-nota{font-size:clamp(.8rem,1.3vw,1rem);color:rgba(246,236,217,.55);margin-top:10px;max-width:36ch}
+.tv-cats h2{font-family:Fraunces,serif;font-size:1.05rem;margin:0 0 8px;color:var(--gold-2);display:flex;justify-content:space-between;gap:10px}
+.tv-cats h2 span{font-family:"Nunito Sans",sans-serif;font-size:.6rem;color:rgba(246,236,217,.45)}
+.tv-cats ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;overflow:auto;max-height:56vh}
+.tv-cats li{font-size:clamp(.7rem,1.05vw,.9rem);padding:5px 9px;border-radius:7px;background:rgba(255,255,255,.04);color:rgba(246,236,217,.8)}
+.tv-cats li.vacio{color:rgba(246,236,217,.35);background:transparent}
+.tv-cats li b{color:var(--gold-2)}
+.tv-cats li .cat{float:right;font-size:.62rem;color:rgba(246,236,217,.45)}
+.tv-nombre{font-family:Fraunces,serif;font-size:clamp(2.2rem,6vw,5rem);line-height:1;color:var(--cream);margin:14px 0 6px;animation:aparece .45s ease both;word-break:break-word}
+.tv-nombre.espera{color:rgba(246,236,217,.35);letter-spacing:.4em}
+.tv-titulos-final{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:58vh;overflow:auto}
+.tv-titulos-final li{display:flex;justify-content:space-between;gap:14px;padding:7px 12px;border-radius:9px;background:rgba(255,255,255,.04);font-size:clamp(.8rem,1.3vw,1.05rem)}
+.tv-titulos-final .cat{color:rgba(246,236,217,.55)}
+.tv-titulos-final b{color:var(--gold-2);text-align:right}
+
+/* --- mando --- */
+.mando-main{max-width:520px;margin:0 auto;padding:16px 14px 44px}
+.mando-clave{margin:10px auto}
+.mando-estado{display:grid;gap:2px;text-align:center;margin-bottom:14px}
+.mando-ronda{font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-2);font-weight:800}
+.mando-reloj{font-family:Fraunces,serif;font-size:3rem;line-height:1;color:var(--cream);font-variant-numeric:tabular-nums}
+.mando-reloj.corto{color:#f3b6ac}
+.mando-reloj.voto{font-size:1.9rem;letter-spacing:.14em;text-transform:uppercase;padding:12px 0}
+.mando-estado .live{justify-content:center}
+.mando-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.mando-btn{
+  border:1px solid rgba(216,168,78,.4);background:rgba(0,0,0,.28);color:var(--cream);
+  min-height:66px;min-width:0;border-radius:14px;font-weight:800;font-size:1rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;
+}
+.mando-btn:active{transform:scale(.98)}
+.mando-btn.gold{background:var(--gold);color:#2f1d05;border-color:var(--gold)}
+.mando-btn.danger{border-color:rgba(178,58,46,.6);color:#f6c4bb;margin-top:16px}
+.mando-btn.ghost{background:transparent;color:var(--gold-2)}
+.mando-btn.wide{width:100%;margin-top:10px}
+.mando-btn.small{min-height:46px;font-size:.84rem;border-radius:10px}
+.mando-btn:disabled{opacity:.5}
+.mando-seccion{margin-top:18px;padding:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(216,168,78,.2)}
+.mando-seccion h2{font-family:Fraunces,serif;font-size:1rem;margin:0 0 10px;color:var(--gold-2);display:flex;justify-content:space-between}
+.mando-seccion h2 span{font-family:"Nunito Sans",sans-serif;font-size:.6rem;color:rgba(246,236,217,.45)}
+.mando-seccion select{width:100%;padding:11px;border-radius:10px;border:1px solid rgba(216,168,78,.3);background:#0a241d;color:var(--cream);font:inherit;margin-bottom:8px}
+.mando-mision{padding:10px;border-radius:10px;background:rgba(0,0,0,.22);border-left:3px solid var(--gold);margin-top:6px}
+.mando-quien{font-size:.86rem;color:var(--cream)}
+.mando-quien b{color:var(--gold-2)}
+.mando-par{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.mando-vacio{text-align:center;padding:40px 10px}
+.mando-vacio h1{font-family:Fraunces,serif;font-size:1.9rem;color:var(--gold-2);margin:0 0 6px}
+.mando-vacio p{color:rgba(246,236,217,.7);font-size:.9rem}
+.mando-nota{color:rgba(246,236,217,.6);text-align:center;padding:30px 0}
+

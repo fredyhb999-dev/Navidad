@@ -58,13 +58,15 @@ function desarreglo(nombres, r) {
 
 /* ---------- guion ---------- */
 
+const TIPOS_VOTO = ["pecados", "cualidades", "apodos"];
+
 function construirGuion(nombres, semilla, contenido) {
   const n = nombres.length;
   const r = azar("guion-" + semilla);
   const orden = barajar(nombres, azar("orden-" + semilla));
   const amigos = desarreglo(nombres, r);
 
-  const rondas = [];
+  const base = [];
   let busquedas = 0;
   let retosPersonales = 0;
   let grupos = 0;
@@ -87,7 +89,7 @@ function construirGuion(nombres, semilla, contenido) {
       } else {
         ronda.pregunta = Math.floor(busquedas / 2) % contenido.preguntas.length;
       }
-      rondas.push(ronda);
+      base.push(ronda);
       busquedas++;
       continue;
     }
@@ -97,15 +99,64 @@ function construirGuion(nombres, semilla, contenido) {
       const indice = barajar(contenido.retos.map((_, i) => i), r);
       const retos = {};
       nombres.forEach((quien, i) => { retos[quien] = indice[i % indice.length]; });
-      rondas.push({ n: numero, tipo: "personal", retos });
+      base.push({ n: numero, tipo: "personal", retos });
       retosPersonales++;
     } else {
-      rondas.push({ n: numero, tipo: "grupal", grupal: grupos % contenido.grupales.length });
+      base.push({ n: numero, tipo: "grupal", grupal: grupos % contenido.grupales.length });
       grupos++;
     }
   }
 
+  const rondas = repartirVotos(base, n, r);
+  rondas.forEach((ronda, i) => { ronda.n = i + 1; });
+
   return { rondas, total: rondas.length };
+}
+
+/* Tres rondas de votación, separadas entre sí y de los extremos. */
+function repartirVotos(base, n, r) {
+  const posiciones = elegirPosiciones(base.length, TIPOS_VOTO.length, r);
+  const clases = barajar(TIPOS_VOTO, r);
+  const salida = base.slice();
+
+  posiciones.forEach((pos, i) => {
+    const clase = clases[i];
+    const categorias = categoriasDeVoto(clase, n, azar("voto-" + clase + "-" + pos));
+    salida.splice(pos + i, 0, { tipo: "voto", clase, categorias });
+  });
+
+  return salida;
+}
+
+/* Posiciones de inserción (0-based) que dejan rondas normales en medio. */
+function elegirPosiciones(total, cuantas, r) {
+  if (total <= cuantas + 2) {
+    return Array.from({ length: cuantas }, (_, i) => i + 1);
+  }
+
+  const libres = [];
+  for (let i = 2; i <= total - 2; i++) libres.push(i);
+
+  // Primero tres rondas normales en medio; si no cabe, se relaja.
+  for (const brecha of [3, 2, 1]) {
+    for (let intento = 0; intento < 500; intento++) {
+      const mezcla = barajar(libres, r);
+      const elegidas = [];
+      for (const cand of mezcla) {
+        if (elegidas.length >= cuantas) break;
+        if (elegidas.every(x => Math.abs(x - cand) >= brecha)) elegidas.push(cand);
+      }
+      if (elegidas.length === cuantas) return elegidas.sort((a, b) => a - b);
+    }
+  }
+
+  return libres.slice(0, cuantas);
+}
+
+function categoriasDeVoto(clase, n, r) {
+  const banco = (typeof BANCO_VOTOS !== "undefined" && BANCO_VOTOS[clase]) || [];
+  if (clase === "pecados") return banco.slice();
+  return barajar(banco, r || Math.random).slice(0, Math.max(1, Math.min(n, banco.length)));
 }
 
 /* Ronda extra para quien llega tarde: busca a alguien al final. */
@@ -265,6 +316,10 @@ async function avanzarSiToca(store, estado, quien) {
   if (!estado || estado.fase !== "jugando") return false;
   if (Date.now() < (estado.finRonda || 0)) return false;
 
+  // La votación no se corta por reloj: espera al último voto o al organizador.
+  const actual = rondaDe(estado, estado.ronda);
+  if (esRondaDeVoto(actual) && !inicioRevelado(estado, actual.n)) return false;
+
   let nueva = 0;
   const res = await store.txEstado((est) => {
     if (est.fase !== "jugando") return null;
@@ -287,4 +342,214 @@ async function avanzarSiToca(store, estado, quien) {
   }
   if (res) return true;
   return false;
+}
+
+/* ---------- votación ---------- */
+
+const ESPERA_REVELAR = 4000;
+const DURACION_CATEGORIA = 6000;
+
+function esRondaDeVoto(ronda) {
+  return !!ronda && ronda.tipo === "voto";
+}
+
+function claveVoto(partida, ronda, nombre) {
+  return "p" + (partida || 0) + "_r" + ronda + "_" + claveGente(nombre);
+}
+
+function votosDeRonda(votos, estado, ronda) {
+  const partida = (estado && estado.partida) || 0;
+  return Object.values(votos || {}).filter(v =>
+    v && v.ronda === ronda && (v.partida || 0) === partida
+  );
+}
+
+/* Quiénes pueden votar: los que ya estaban cuando arrancó la ronda. */
+function votantesEsperados(estado, gente) {
+  const nombres = (estado && estado.gente) || [];
+  const docs = gente || {};
+  return nombres.filter(n => {
+    const d = docs[claveGente(n)] || {};
+    return !(d.tarde && d.rondaEntrada === estado.ronda);
+  }).length;
+}
+
+function contarCategorias(ronda, votos) {
+  const categorias = (ronda && ronda.categorias) || [];
+  const cuentas = categorias.map(() => ({}));
+
+  (votos || []).forEach(v => {
+    if (!v || !v.listo) return;
+    categorias.forEach((_, i) => {
+      const quien = v.picks && v.picks[i];
+      if (!quien) return;
+      cuentas[i][quien] = (cuentas[i][quien] || 0) + 1;
+    });
+  });
+
+  return cuentas.map((cuenta, i) => {
+    const max = Math.max(0, ...Object.values(cuenta));
+    const ganadores = Object.keys(cuenta).filter(k => cuenta[k] === max && max > 0);
+    return { categoria: categorias[i], ganadores, votos: max };
+  });
+}
+
+function inicioRevelado(estado, ronda) {
+  const cierres = (estado && estado.cierres) || {};
+  return cierres[ronda] || 0;
+}
+
+/* -1 esperando, 0..n-1 categoría en turno, n o más cuando ya terminó. */
+function pasoRevelado(estado, ronda, ahora = Date.now()) {
+  const inicio = inicioRevelado(estado, ronda);
+  if (!inicio || ahora < inicio) return -1;
+  return Math.floor((ahora - inicio) / DURACION_CATEGORIA);
+}
+
+/* Cierra la votación sola en cuanto entra el último voto. */
+function autoCerrarVotacion(store, estado, votos, gente) {
+  if (!estado || !store) return;
+  if (estado.fase !== "jugando" && estado.fase !== "pausa") return;
+
+  const r = rondaDe(estado, estado.ronda);
+  if (!esRondaDeVoto(r)) return;
+  if (inicioRevelado(estado, r.n)) return;
+
+  const esperados = votantesEsperados(estado, gente);
+  const listos = votosDeRonda(votos, estado, r.n).filter(v => v.listo).length;
+  if (esperados > 0 && listos >= esperados) {
+    cerrarVotacion(store, estado).catch(() => {});
+  }
+}
+
+async function cerrarVotacion(store, estado) {
+  const ronda = estado && estado.ronda;
+  if (!ronda) return null;
+
+  return store.txEstado((est) => {
+    if (est.ronda !== ronda) return null;
+    if (est.cierres && est.cierres[ronda]) return null;
+
+    const actual = rondaDe(est, ronda);
+    const total = (actual && actual.categorias || []).length;
+    const inicio = Date.now() + ESPERA_REVELAR;
+    const finRevelacion = inicio + total * DURACION_CATEGORIA + 45000;
+
+    return {
+      cierres: { ...(est.cierres || {}), [ronda]: inicio },
+      finRonda: Math.max(est.finRonda || 0, finRevelacion)
+    };
+  });
+}
+
+/* Títulos ganados por una persona en las rondas ya reveladas. */
+function titulosDe(nombre, estado, votos) {
+  const rondas = (estado && estado.guion && estado.guion.rondas) || [];
+  const salida = [];
+  rondas.filter(esRondaDeVoto).forEach(r => {
+    if (!inicioRevelado(estado, r.n)) return;
+    contarCategorias(r, votosDeRonda(votos, estado, r.n)).forEach(x => {
+      if (x.ganadores.includes(nombre)) salida.push(x.categoria);
+    });
+  });
+  return salida;
+}
+
+/* Vuelve a sortear las categorías de una ronda de votación. */
+function revolverCategorias(ronda, n) {
+  const previas = (ronda.categorias || []).join("|");
+  for (let intento = 0; intento < 20; intento++) {
+    const nuevas = categoriasDeVoto(ronda.clase, n, Math.random);
+    if (nuevas.join("|") !== previas) return nuevas;
+  }
+  return categoriasDeVoto(ronda.clase, n, Math.random);
+}
+
+/* ---------- acciones compartidas ---------- */
+
+async function alternarFase(store) {
+  return store.txEstado((est) => {
+    if (est.fase === "jugando") {
+      return { fase: "pausa", restantePausa: Math.max(0, (est.finRonda || 0) - Date.now()) };
+    }
+    if (est.fase === "pausa") {
+      return { fase: "jugando", finRonda: Date.now() + (est.restantePausa || 0), restantePausa: null };
+    }
+    return null;
+  });
+}
+
+async function avanzarRonda(store, quien) {
+  let nueva = 0;
+  let alexa = null;
+
+  await store.txEstado((est) => {
+    if (est.fase !== "jugando" && est.fase !== "pausa") return null;
+    const total = est.guion ? est.guion.rondas.length : est.rondas;
+    if (est.ronda >= total) return { fase: "final", finRonda: 0 };
+    nueva = est.ronda + 1;
+    alexa = est.alexa;
+    return {
+      ronda: nueva, fase: "jugando", restantePausa: null,
+      finRonda: Date.now() + (est.minutos || 10) * 60000
+    };
+  });
+
+  if (!nueva) return { nueva: 0 };
+  const sono = await reclamarCampana(store, nueva, quien);
+  if (sono) sonarAlexa(alexa);
+  return { nueva, sono };
+}
+
+async function sumarMinutosRonda(store, m) {
+  return store.txEstado((est) => {
+    if (est.fase === "pausa") return { restantePausa: (est.restantePausa || 0) + m * 60000 };
+    if (est.fase === "jugando") return { finRonda: Math.max(Date.now(), est.finRonda || 0) + m * 60000 };
+    return null;
+  });
+}
+
+async function terminarPartida(store) {
+  return store.setEstado({ fase: "final", finRonda: 0 });
+}
+
+async function cerrarMisionDe(store, m, estado) {
+  if (!m || m.estado !== "activa") return false;
+
+  const res = await store.txDoc(COL.misiones, m.id, (x) =>
+    x.estado === "activa" ? { estado, cerrada: Date.now() } : null
+  );
+  if (!res) return false;
+
+  if (estado === "lograda") {
+    for (const quien of [m.a, m.b]) {
+      await store.txDoc(COL.gente, claveGente(quien), (d) => {
+        const p = d.puntos || {};
+        return { nombre: quien, puntos: { ...p, mision: (p.mision || 0) + 1 } };
+      }).catch(() => {});
+    }
+    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida" });
+  } else if (m.victima) {
+    await store.txDoc(COL.gente, claveGente(m.victima), (d) => {
+      const p = d.puntos || {};
+      return { nombre: m.victima, puntos: { ...p, atrapado: (p.atrapado || 0) + 1 } };
+    }).catch(() => {});
+    store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b });
+  }
+  return true;
+}
+
+async function castigar(store, estado, quien, texto) {
+  if (!quien || !texto) return false;
+
+  const res = await store.txDoc(COL.gente, claveGente(quien), (d) => {
+    const lista = d.castigos || [];
+    return { nombre: quien, castigos: lista.concat([{ texto, at: Date.now() }]) };
+  }).catch(() => null);
+
+  if (!res) return false;
+
+  await store.setEstado({ ultimoCastigo: { quien, texto, at: Date.now() } });
+  store.addEvento({ tipo: "castigo", quien, ronda: (estado && estado.ronda) || 0, puntos: 0, detalle: texto });
+  return true;
 }

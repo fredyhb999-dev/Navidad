@@ -8,6 +8,7 @@ let C = CONTENIDO;
 let GENTE = {};
 let MISIONES = {};
 let EVENTOS = {};
+let VOTOS = {};
 let autorizado = false;
 let pestana = "juego";
 let ultimoHtml = "";
@@ -24,6 +25,7 @@ function urlBase() {
 }
 function urlInvitado() { return urlBase() + "index.html"; }
 function urlTele() { return urlBase() + "tele.html"; }
+function urlMando() { return urlBase() + "mando.html"; }
 
 /* ---------- arranque ---------- */
 
@@ -46,11 +48,13 @@ async function iniciar() {
       return;
     }
     E = est;
+    mirarCierreAdmin();
     pintar();
   });
   store.contenido((doc) => { if (doc && doc.listas) C = doc.listas; pintar(); });
-  store.gente((todos) => { GENTE = todos || {}; pintar(); });
+  store.gente((todos) => { GENTE = todos || {}; mirarCierreAdmin(); pintar(); });
   store.misiones((todas) => { MISIONES = todas || {}; pintar(); });
+  store.votos((todos) => { VOTOS = todos || {}; mirarCierreAdmin(); pintar(); });
   store.eventos((todos) => {
     EVENTOS = todos || {};
     if (pestana === "registro") pintar();
@@ -131,8 +135,10 @@ function cabecera() {
         <p>${fase} · ${E.fase === "jugando" || E.fase === "pausa" ? `ronda ${E.ronda} de ${totalRondas()} · ` : ""}${n} invitados · ${conectados} conectados</p>
       </div>
       <div class="admin-clock">
-        <b id="relojAdmin">${fmtReloj(restanteRonda(E))}</b>
-        <span>${E.fase === "jugando" ? "Corriendo" : E.fase === "pausa" ? "En pausa" : "Reloj"}</span>
+        ${esRondaDeVoto(rondaDe(E, E.ronda)) && !inicioRevelado(E, E.ronda)
+          ? `<b class="voto">Votación</b><span>sin prisa</span>`
+          : `<b id="relojAdmin">${fmtReloj(restanteRonda(E))}</b>
+             <span>${E.fase === "jugando" ? "Corriendo" : E.fase === "pausa" ? "En pausa" : "Reloj"}</span>`}
       </div>
     </div>`;
 }
@@ -172,7 +178,7 @@ function vistaLobby() {
         </div>
         <p class="micro">${n < MIN_GENTE
           ? `Faltan invitados: se juega con ${MIN_GENTE} como mínimo.`
-          : `${n} invitados · ${2 * n} rondas · ${n} búsquedas y ${n} retos.`}</p>
+          : `${n} invitados · ${2 * n + 3} rondas · ${n} búsquedas, ${n} retos y 3 votaciones.`}</p>
         ${falta.length
           ? `<div class="warnbox" style="margin-top:10px">Antes de empezar, agrega contenido: ${falta.map(f => `${f.falta} ${f.nombre.toLowerCase()}`).join(", ")}.</div>`
           : `<p class="micro" style="color:#7ee0b4">Contenido suficiente${n ? " para " + n + " invitados" : ""}.</p>`}
@@ -182,6 +188,7 @@ function vistaLobby() {
       ${panelQR()}
       ${panelContenidoResumen()}
       ${panelTele()}
+      ${panelMando()}
     </div>`;
 }
 
@@ -201,6 +208,7 @@ function vistaMarcha() {
     </div>
 
     <div class="grid">
+      ${esRondaDeVoto(r) ? panelVoto(r) : ""}
       <section class="panel wide">
         <h2>Ronda ${E.ronda} de ${totalRondas()} <span>${etiquetaLarga(r)}</span></h2>
         <p class="lead">${descripcionRonda(r)}</p>
@@ -221,6 +229,7 @@ function vistaMarcha() {
       ${panelCastigos()}
       ${panelAlexa()}
       ${panelQR()}
+      ${panelMando()}
       ${panelGuion()}
     </div>`;
 }
@@ -232,12 +241,14 @@ function vistaFinal() {
       <section class="panel wide">
         <h2>Fin de la partida <span>Resultados</span></h2>
         <table class="tabla">
-          <thead><tr><th>#</th><th>Invitado</th><th>Búsquedas</th><th>Misiones</th><th>Atrapó</th><th>Total</th></tr></thead>
+          <thead><tr><th>#</th><th>Invitado</th><th>Búsquedas</th><th>Misiones</th><th>Atrapó</th><th>Títulos</th><th>Total</th></tr></thead>
           <tbody>${filas.map((f, i) => {
             const d = desglosePuntos(GENTE[claveGente(f.nombre)]);
-            return `<tr><td>${i + 1}</td><td>${esc(f.nombre)}</td><td>${d.busqueda}</td><td>${d.mision}</td><td>${d.atrapado}</td><td><b>${f.puntos}</b></td></tr>`;
+            const titulos = titulosDe(f.nombre, E, VOTOS);
+            return `<tr><td>${i + 1}</td><td>${esc(f.nombre)}</td><td>${d.busqueda}</td><td>${d.mision}</td><td>${d.atrapado}</td><td>${titulos.length || "—"}</td><td><b>${f.puntos}</b></td></tr>`;
           }).join("")}</tbody>
         </table>
+        ${panelTitulosFinal()}
         <div class="controls" style="margin-top:14px">
           <button class="btn gold" id="nuevaPartida">Nueva partida (borra puntos)</button>
           <button class="btn danger" id="volverLobby">Volver al inicio sin borrar</button>
@@ -249,6 +260,31 @@ function vistaFinal() {
 }
 
 /* ---------- paneles ---------- */
+
+function panelTitulosFinal() {
+  const rondas = ((E.guion && E.guion.rondas) || [])
+    .filter(esRondaDeVoto)
+    .filter(r => inicioRevelado(E, r.n));
+
+  if (!rondas.length) return "";
+
+  return `
+    <div class="titulos-noche">
+      <h3>Títulos de la noche <span>${rondas.length} votaciones</span></h3>
+      <p class="micro">Quién se llevó cada categoría, ronda por ronda. Los empates comparten el título.</p>
+      ${rondas.map(r => `
+        <div class="titulos-ronda">
+          <b>${esc(NOMBRES_VOTO[r.clase] || "Votación")} · ronda ${r.n}</b>
+          <ul>
+            ${contarCategorias(r, votosDeRonda(VOTOS, E, r.n)).map(x => `
+              <li>
+                <span>${esc(x.categoria)}</span>
+                <b>${x.ganadores.length ? x.ganadores.map(esc).join(" · ") : "Sin votos"}</b>
+              </li>`).join("")}
+          </ul>
+        </div>`).join("")}
+    </div>`;
+}
 
 function panelInvitados() {
   const nombres = E.gente || [];
@@ -312,6 +348,33 @@ function panelMisiones() {
           </div>
         </div>`).join("")
       : `<p class="micro">No hay misiones abiertas. Se crean solas cuando alguien encuentra a su amigo.</p>`}
+    </section>`;
+}
+
+function panelVoto(r) {
+  const esperados = votantesEsperados(E, GENTE);
+  const listos = votosDeRonda(VOTOS, E, r.n).filter(v => v.listo).length;
+  const revelando = !!inicioRevelado(E, r.n);
+  const pct = esperados ? Math.round((listos / esperados) * 100) : 0;
+
+  return `
+    <section class="panel wide">
+      <h2>Votación <span>${esc(NOMBRES_VOTO[r.clase] || "ronda de votos")}</span></h2>
+      <p class="lead">Todos votan desde su celular, en secreto. La ronda cierra sola cuando vota el último; si alguien no vota, ciérrala tú.</p>
+      <div class="cuenta-voto"><b>${listos}</b> de ${esperados} ya votaron</div>
+      <div class="barra"><i style="width:${pct}%"></i></div>
+      <div class="controls" style="margin:12px 0 0">
+        <button class="btn gold" id="cerrarVoto" ${revelando ? "disabled" : ""}>
+          ${revelando ? "Resultados en curso" : "Cerrar votación"}
+        </button>
+        <button class="btn" id="repetirVoto" ${revelando ? "disabled" : ""}>Repetir selección</button>
+      </div>
+      ${revelando
+        ? `<p class="micro" style="color:#7ee0b4">Revelación en curso: sale en la tele y en cada celular.</p>`
+        : `<p class="micro">Repetir la selección cambia las categorías de esta ronda y borra los votos que ya haya.</p>`}
+      <div class="voto-cats">
+        ${(r.categorias || []).map(c => `<span>${esc(c)}</span>`).join("")}
+      </div>
     </section>`;
 }
 
@@ -382,6 +445,24 @@ function panelTele() {
     </section>`;
 }
 
+function panelMando() {
+  const url = urlMando();
+  const svg = qrSvg(url);
+  return `
+    <section class="panel">
+      <h2>Mando del celular <span>Botones grandes</span></h2>
+      <p class="lead">Para manejar la partida desde tu teléfono: pausar, avanzar, sumar minutos, cerrar la votación y mandar castigos.</p>
+      <a class="btn gold" href="${url}" target="_blank" rel="noopener">Abrir el mando</a>
+      <div class="qrwrap" style="margin-top:10px">
+        ${svg ? `<div class="qr" style="width:104px;height:104px">${svg}</div>` : ""}
+        <div class="qrtext">
+          <b>Escanéalo y pon la clave una vez</b>
+          <div class="qrurl">${esc(url)}</div>
+        </div>
+      </div>
+    </section>`;
+}
+
 function panelContenidoResumen() {
   const n = (E.gente || []).length || MIN_GENTE;
   const falta = faltantes(C, n);
@@ -413,8 +494,8 @@ function panelGuion() {
           <thead><tr><th>#</th><th>Tipo</th><th>Quién</th><th>Asignación</th></tr></thead>
           <tbody>${rondas.map(r => `<tr class="${r.n === E.ronda ? "now" : ""}">
             <td><b>${r.n}</b></td>
-            <td><span class="pill ${r.tipo === "busqueda" ? "search" : r.tipo === "personal" ? "person" : "group"}">${r.tipo === "busqueda" ? "Búsqueda" : r.tipo === "personal" ? "Personal" : "Grupo"}</span></td>
-            <td class="name">${esc(r.tipo === "busqueda" ? r.busca : r.tipo === "personal" ? "Todos" : "Todos")}</td>
+            <td><span class="pill ${r.tipo === "busqueda" ? "search" : r.tipo === "personal" ? "person" : r.tipo === "voto" ? "vote" : "group"}">${r.tipo === "busqueda" ? "Búsqueda" : r.tipo === "personal" ? "Personal" : r.tipo === "voto" ? "Votación" : "Grupo"}</span></td>
+            <td class="name">${esc(r.tipo === "busqueda" ? r.busca : "Todos")}</td>
             <td>${textoAsignacion(r)}</td>
           </tr>`).join("")}</tbody>
         </table>
@@ -426,6 +507,7 @@ function etiquetaLarga(r) {
   if (!r) return "";
   if (r.tipo === "busqueda") return "búsqueda · " + (r.modo === "locura" ? "locura" : "pregunta");
   if (r.tipo === "personal") return "retos personales";
+  if (r.tipo === "voto") return "votación · " + String(NOMBRES_VOTO[r.clase] || "").toLowerCase();
   return "reto de grupo";
 }
 
@@ -437,12 +519,16 @@ function descripcionRonda(r) {
   if (r.tipo === "personal") {
     return "Cada invitado tiene un reto distinto. Nadie más ve el de los demás.";
   }
+  if (r.tipo === "voto") {
+    return "Todos votan en secreto desde el celular, una persona por categoría. Al último voto se revelan los resultados en la tele y en cada teléfono.";
+  }
   return (C.grupales[r.grupal] || "");
 }
 
 function textoAsignacion(r) {
   if (r.tipo === "busqueda") return `Busca a <b>${esc(r.amigo)}</b> · ${r.modo === "locura" ? "locura" : "pregunta"}${r.tardia ? " · tarde" : ""}`;
   if (r.tipo === "personal") return "Reto personal distinto";
+  if (r.tipo === "voto") return `${(r.categorias || []).length} categorías · ${(r.categorias || []).slice(0, 3).map(esc).join(", ")}…`;
   return esc((C.grupales[r.grupal] || "").slice(0, 46)) + "…";
 }
 
@@ -618,7 +704,7 @@ function enlazar() {
   const volver = document.getElementById("volverLobby");
   if (volver) volver.addEventListener("click", () => {
     if (!confirm("¿Volver al inicio? Se conservan los puntos.")) return;
-    store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null });
+    store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, cierres: {} });
   });
 
   const azar = document.getElementById("castigoAzar");
@@ -654,6 +740,15 @@ function enlazar() {
 
   $$("[data-mision-ok]").forEach(b => b.addEventListener("click", () => cerrarMisionAdmin(b.dataset.misionOk, "lograda")));
   $$("[data-mision-mal]").forEach(b => b.addEventListener("click", () => cerrarMisionAdmin(b.dataset.misionMal, "atrapada")));
+
+  const cerrarVoto = document.getElementById("cerrarVoto");
+  if (cerrarVoto) cerrarVoto.addEventListener("click", async () => {
+    const res = await cerrarVotacion(store, E);
+    aviso(res ? "Votación cerrada: vienen los resultados." : "Esa votación ya estaba cerrada.");
+  });
+
+  const repetirVoto = document.getElementById("repetirVoto");
+  if (repetirVoto) repetirVoto.addEventListener("click", repetirSeleccion);
 }
 
 /* ---------- invitados ---------- */
@@ -730,7 +825,8 @@ async function comenzar() {
     titulo, fase: "jugando", ronda: 1, rondas: guion.total, minutos,
     inicio: ahora, finRonda: ahora + minutos * 60000,
     guion, gente: nombres, semilla, partida: ahora,
-    campana: null, avisoTarde: null, ultimoCastigo: null, alexa: E.alexa || null
+    campana: null, avisoTarde: null, ultimoCastigo: null, alexa: E.alexa || null,
+    cierres: {}
   });
 
   if (await reclamarCampana(store, 1, "admin")) sonarAlexa(E.alexa);
@@ -738,15 +834,7 @@ async function comenzar() {
 }
 
 async function alternarPausa() {
-  await store.txEstado((est) => {
-    if (est.fase === "jugando") {
-      return { fase: "pausa", restantePausa: Math.max(0, (est.finRonda || 0) - Date.now()) };
-    }
-    if (est.fase === "pausa") {
-      return { fase: "jugando", finRonda: Date.now() + (est.restantePausa || 0), restantePausa: null };
-    }
-    return null;
-  });
+  await alternarFase(store);
 }
 
 async function retroceder() {
@@ -760,47 +848,31 @@ async function retroceder() {
 }
 
 async function adelantar() {
-  let nueva = 0;
-  let alexa = null;
-  await store.txEstado((est) => {
-    if (est.fase !== "jugando" && est.fase !== "pausa") return null;
-    const total = est.guion ? est.guion.rondas.length : est.rondas;
-    if (est.ronda >= total) return { fase: "final", finRonda: 0 };
-    nueva = est.ronda + 1;
-    alexa = est.alexa;
-    return {
-      ronda: nueva, fase: "jugando", restantePausa: null,
-      finRonda: Date.now() + (est.minutos || 10) * 60000
-    };
-  });
-  if (nueva) {
-    if (await reclamarCampana(store, nueva, "admin")) sonarAlexa(alexa);
-    aviso("Ronda " + nueva + ".");
-  }
+  const res = await avanzarRonda(store, "admin");
+  if (res.nueva) aviso("Ronda " + res.nueva + ".");
 }
 
 async function sumarMinutos(m) {
-  await store.txEstado((est) => {
-    if (est.fase === "pausa") return { restantePausa: (est.restantePausa || 0) + m * 60000 };
-    if (est.fase === "jugando") return { finRonda: Math.max(Date.now(), est.finRonda || 0) + m * 60000 };
-    return null;
-  });
+  await sumarMinutosRonda(store, m);
   aviso(m + " minutos más.");
 }
 
 async function terminarJuego() {
   if (!confirm("¿Terminar la partida y mostrar la tabla final?")) return;
-  await store.setEstado({ fase: "final", finRonda: 0 });
+  await terminarPartida(store);
 }
 
 async function nuevaPartida() {
   if (!confirm("Esto borra los puntos y vuelve al inicio. ¿Seguir?")) return;
+  await Promise.all(Object.keys(VOTOS).map(id =>
+    store.borrarDoc(COL.votos, id).catch(() => {})
+  ));
   await Promise.all(Object.values(GENTE).map(d =>
     store.setDoc(COL.gente, claveGente(d.nombre), {
       puntos: {}, hechos: {}, intentos: {}, castigos: [], tarde: false
     }).catch(() => {})
   ));
-  await store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, avisoTarde: null, ultimoCastigo: null });
+  await store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, avisoTarde: null, ultimoCastigo: null, cierres: {} });
   pestana = "juego";
   ultimoHtml = "";
   aviso("Listo para una nueva partida.");
@@ -812,42 +884,45 @@ async function cerrarMisionAdmin(id, estado) {
   const m = MISIONES[id];
   if (!m || m.estado !== "activa") { aviso("Esa misión ya está cerrada."); return; }
 
-  const res = await store.txDoc(COL.misiones, id, (x) =>
-    x.estado === "activa" ? { estado, cerrada: Date.now() } : null
-  );
-  if (!res) { aviso("No se pudo cerrar."); return; }
-
-  if (estado === "lograda") {
-    for (const quien of [m.a, m.b]) {
-      await store.txDoc(COL.gente, claveGente(quien), (d) => {
-        const p = d.puntos || {};
-        return { nombre: quien, puntos: { ...p, mision: (p.mision || 0) + 1 } };
-      }).catch(() => {});
-    }
-    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida" });
-  } else if (m.victima) {
-    await store.txDoc(COL.gente, claveGente(m.victima), (d) => {
-      const p = d.puntos || {};
-      return { nombre: m.victima, puntos: { ...p, atrapado: (p.atrapado || 0) + 1 } };
-    }).catch(() => {});
-    store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b });
-  }
-  aviso("Misión cerrada.");
+  const ok = await cerrarMisionDe(store, m, estado);
+  aviso(ok ? "Misión cerrada." : "No se pudo cerrar.");
 }
 
 /* ---------- castigos ---------- */
 
 async function aplicarCastigo(quien, texto) {
   if (!quien || !texto) return;
-  const res = await store.txDoc(COL.gente, claveGente(quien), (d) => {
-    const lista = d.castigos || [];
-    return { nombre: quien, castigos: lista.concat([{ texto, at: Date.now() }]) };
-  }).catch(() => null);
 
-  if (!res) { aviso("Primero debe abrir su carta esa persona."); return; }
-  await store.setEstado({ ultimoCastigo: { quien, texto, at: Date.now() } });
-  store.addEvento({ tipo: "castigo", quien, ronda: E.ronda || 0, puntos: 0, detalle: texto });
+  const ok = await castigar(store, E, quien, texto);
+  if (!ok) { aviso("Primero debe abrir su carta esa persona."); return; }
   aviso("Castigo para " + quien + ".");
+}
+
+/* ---------- votación ---------- */
+
+function mirarCierreAdmin() {
+  autoCerrarVotacion(store, E, VOTOS, GENTE);
+}
+
+async function repetirSeleccion() {
+  const r = rondaDe(E, E.ronda);
+  if (!esRondaDeVoto(r)) return;
+
+  const papeletas = votosDeRonda(VOTOS, E, r.n);
+  if (papeletas.length && !confirm(`Ya hay ${papeletas.length} papeletas. Al repetir la selección se borran. ¿Seguir?`)) return;
+
+  for (const p of papeletas) {
+    await store.borrarDoc(COL.votos, claveVoto(E.partida, r.n, p.nombre)).catch(() => {});
+  }
+
+  const nuevas = revolverCategorias(r, (E.gente || []).length);
+  await store.txEstado((est) => {
+    if (!est.guion || est.ronda !== r.n) return null;
+    const rondas = est.guion.rondas.map(x => x.n === r.n ? { ...x, categorias: nuevas } : x);
+    return { guion: { ...est.guion, rondas } };
+  });
+
+  aviso("Categorías nuevas para esta ronda.");
 }
 
 /* ---------- contenido ---------- */

@@ -7,6 +7,7 @@ let store = null;
 let E = null;
 let C = CONTENIDO;
 let GENTE = {};
+let VOTOS = {};
 let ultimoHtml = "";
 let ultimaRonda = null;
 
@@ -25,9 +26,15 @@ async function iniciar() {
     return;
   }
 
-  store.estado((est) => { E = est; alCambiar(); pintar(); });
+  store.estado((est) => {
+    E = est;
+    autoCerrarVotacion(store, E, VOTOS, GENTE);
+    alCambiar();
+    pintar();
+  });
   store.contenido((doc) => { if (doc && doc.listas) C = doc.listas; pintar(); });
-  store.gente((todos) => { GENTE = todos || {}; pintar(); });
+  store.gente((todos) => { GENTE = todos || {}; autoCerrarVotacion(store, E, VOTOS, GENTE); pintar(); });
+  store.votos((todos) => { VOTOS = todos || {}; autoCerrarVotacion(store, E, VOTOS, GENTE); pintar(); });
 
   setInterval(actualizarReloj, 1000);
   setInterval(() => {
@@ -35,6 +42,9 @@ async function iniciar() {
       avanzarSiToca(store, E, "tele");
     }
   }, 2000);
+  setInterval(() => {
+    if (esRondaDeVoto(rondaDe(E, E.ronda))) pintar();
+  }, 500);
 }
 
 function alCambiar() {
@@ -88,6 +98,8 @@ function vistaLobby() {
 
 function vistaRonda() {
   const r = rondaDe(E, E.ronda);
+  if (esRondaDeVoto(r)) return vistaVoto(r);
+
   const filas = tablaPuntos(GENTE).slice(0, 7);
   const pausa = E.fase === "pausa";
   document.getElementById("tvEstado").textContent = pausa ? "En pausa" : `Ronda ${E.ronda}`;
@@ -122,6 +134,109 @@ function vistaRonda() {
 
 function totalRondas() {
   return E && E.guion ? E.guion.rondas.length : E.rondas || 0;
+}
+
+/* ---------- votación ---------- */
+
+function vistaVoto(r) {
+  const revelando = !!inicioRevelado(E, r.n);
+  const estado = document.getElementById("tvEstado");
+  estado.textContent = revelando ? "Resultados" : "Votación";
+  estado.className = "pill " + (revelando ? "group" : "search");
+
+  return revelando ? revelacionTV(r) : votacionTV(r);
+}
+
+function votacionTV(r) {
+  const esperados = votantesEsperados(E, GENTE);
+  const listos = votosDeRonda(VOTOS, E, r.n).filter(v => v.listo).length;
+  const pct = esperados ? Math.round((listos / esperados) * 100) : 0;
+  const faltan = Math.max(0, esperados - listos);
+
+  return `
+    <div class="tv-cuerpo tv-voto">
+      <div class="tv-izq">
+        <div class="tv-ronda">Ronda ${E.ronda} de ${totalRondas()} · votación</div>
+        <h1 class="tv-titulo">${esc(tituloVotoTV(r))}</h1>
+        <p class="tv-pie">Cada invitado vota en secreto desde su celular. Un voto por categoría.</p>
+        <div class="tv-cuenta"><b>${listos}</b><span>de ${esperados} ya votaron</span></div>
+        <div class="tv-barra"><i style="width:${pct}%"></i></div>
+        <p class="tv-nota">${faltan ? `Faltan ${faltan}. Nada se revela hasta que vote el último.` : "Ya votaron todos: prepárense."}</p>
+      </div>
+      <aside class="tv-der">
+        <div class="tv-cats">
+          <h2>Títulos en juego <span>${(r.categorias || []).length}</span></h2>
+          <ul>${(r.categorias || []).map(c => `<li>${esc(c)}</li>`).join("")}</ul>
+        </div>
+      </aside>
+    </div>`;
+}
+
+function revelacionTV(r) {
+  const total = (r.categorias || []).length;
+  const paso = pasoRevelado(E, r.n);
+  const resultados = contarCategorias(r, votosDeRonda(VOTOS, E, r.n));
+  const ganados = resultados.slice(0, Math.max(0, Math.min(paso, total)));
+
+  if (paso < 0) {
+    return `
+      <div class="tv-final">
+        <h1>Resultados</h1>
+        <p>Guarden silencio…</p>
+        <div class="tv-puntos">…</div>
+      </div>`;
+  }
+
+  if (paso >= total) {
+    return `
+      <div class="tv-cuerpo tv-revela">
+        <div class="tv-izq">
+          <div class="tv-ronda">Ronda ${E.ronda} · resultados</div>
+          <h1 class="tv-titulo">${esc(tituloVotoTV(r))}</h1>
+          <ul class="tv-titulos-final">
+            ${resultados.map(x => `
+              <li>
+                <span class="cat">${esc(x.categoria)}</span>
+                <b>${x.ganadores.length ? x.ganadores.map(esc).join(" · ") : "Sin votos"}</b>
+              </li>`).join("")}
+          </ul>
+        </div>
+        <aside class="tv-der">
+          <div class="tv-cats">
+            <h2>Títulos repartidos <span>${resultados.reduce((t, x) => t + x.ganadores.length, 0)}</span></h2>
+            <p class="micro" style="margin-top:10px">La siguiente ronda empieza cuando el organizador dé la señal.</p>
+          </div>
+        </aside>
+      </div>`;
+  }
+
+  const x = resultados[paso];
+  const sub = (Date.now() - inicioRevelado(E, r.n)) % DURACION_CATEGORIA;
+  const mostrar = sub >= 1800;
+
+  return `
+    <div class="tv-cuerpo tv-revela">
+      <div class="tv-izq">
+        <div class="tv-ronda">Ronda ${E.ronda} · categoría ${paso + 1} de ${total}</div>
+        <h1 class="tv-titulo">${esc(x.categoria)}</h1>
+        ${mostrar
+          ? `<div class="tv-nombre">${x.ganadores.length ? x.ganadores.map(esc).join(" · ") : "Sin votos"}</div>
+             <p class="tv-pie">${x.votos ? x.votos + (x.votos === 1 ? " voto" : " votos") : "Nadie votó"}${x.ganadores.length > 1 ? " · empate" : ""}</p>`
+          : `<div class="tv-nombre espera">…</div>`}
+      </div>
+      <aside class="tv-der">
+        <div class="tv-cats">
+          <h2>Ya ganaron <span>${ganados.reduce((t, g) => t + g.ganadores.length, 0)}</span></h2>
+          <ul>${ganados.length
+            ? ganados.map(g => `<li><b>${g.ganadores.length ? g.ganadores.map(esc).join(" · ") : "Sin votos"}</b> <span class="cat">${esc(g.categoria)}</span></li>`).join("")
+            : `<li class="vacio">Todavía nadie.</li>`}</ul>
+        </div>
+      </aside>
+    </div>`;
+}
+
+function tituloVotoTV(r) {
+  return (typeof NOMBRES_VOTO !== "undefined" && NOMBRES_VOTO[r.clase]) || "Votación";
 }
 
 function etiqueta(r) {

@@ -7,12 +7,14 @@ let E = null;
 let C = CONTENIDO;
 let GENTE = {};
 let MISIONES = {};
+let VOTOS = {};
 let yo = null;
 let ultimoHtml = "";
 let ultimaRonda = null;
 let relojTimer = null;
 let vistoTimer = null;
 let autoTimer = null;
+let voto = { ronda: null, indice: 0, picks: {}, enviado: false };
 
 const app = () => document.getElementById("app");
 
@@ -51,6 +53,7 @@ async function iniciar() {
 
   store.gente((todos) => {
     GENTE = todos || {};
+    mirarCierre();
     pintar();
   });
 
@@ -59,9 +62,16 @@ async function iniciar() {
     pintar();
   });
 
+  store.votos((todos) => {
+    VOTOS = todos || {};
+    mirarCierre();
+    pintar();
+  });
+
   store.estado((est) => {
     E = est;
     alCambiarRonda();
+    mirarCierre();
     pintar();
   });
 
@@ -74,6 +84,11 @@ async function iniciar() {
     }
   }, 4000);
   vistoTimer = setInterval(marcarVisto, 45000);
+
+  // La revelación y la espera de votos avanzan solas.
+  setInterval(() => {
+    if (esRondaDeVoto(ronda())) pintar();
+  }, 600);
 
   setTimeout(() => {
     if (E) return;
@@ -112,9 +127,11 @@ function pintar() {
   else html = pantallaCarta();
 
   if (html !== ultimoHtml) {
+    const y = esRondaDeVoto(rondaDe(E, E.ronda)) ? window.scrollY : 0;
     app().innerHTML = html;
     ultimoHtml = html;
     enlazar();
+    if (y) window.scrollTo(0, y);
   }
   actualizarReloj();
 }
@@ -188,6 +205,8 @@ function pantallaCarta() {
     </article>`;
   }
 
+  if (r.tipo === "voto") return pantallaVoto(r);
+
   let cuerpo;
   if (r.tipo === "busqueda") cuerpo = cuerpoBusqueda(r);
   else if (r.tipo === "personal") cuerpo = cuerpoPersonal(r);
@@ -210,6 +229,175 @@ function pantallaCarta() {
     </article>`;
 }
 
+/* ---------- ronda de votación ---------- */
+
+function tituloVoto(r) {
+  return NOMBRES_VOTO[r.clase] || "Votación";
+}
+
+function miVoto(r) {
+  return VOTOS[claveVoto(E.partida, r.n, yo)] || null;
+}
+
+function puedoVotar(r) {
+  const d = miDoc();
+  return !(d.tarde && d.rondaEntrada === r.n);
+}
+
+function prepararVoto(r) {
+  if (voto.ronda === r.n) return;
+  const doc = miVoto(r);
+  const picks = (doc && doc.picks) ? { ...doc.picks } : {};
+  const pendiente = (r.categorias || []).findIndex((_, i) => !picks[i]);
+  voto = {
+    ronda: r.n,
+    indice: pendiente === -1 ? (r.categorias || []).length : pendiente,
+    picks,
+    enviado: !!(doc && doc.listo)
+  };
+}
+
+function pantallaVoto(r) {
+  const revelando = !!inicioRevelado(E, r.n);
+  const pausa = E.fase === "pausa"
+    ? `<p class="castigo-aviso">La ronda está en pausa. El reloj se detuvo.</p>` : "";
+
+  return `
+    <article class="letter">
+      ${cabeza(revelando ? "Así votó la familia." : "Vota en secreto: nadie ve tu papeleta.")}
+      ${pausa}
+      <div class="round-tag">Ronda ${E.ronda} de ${totalRondas()} · votación</div>
+      <h2>${esc(tituloVoto(r))}</h2>
+      ${revelando ? cuerpoRevelacion(r) : cuerpoVotacion(r)}
+      ${bloqueCastigo()}
+      <button class="seal ghost" id="cambiarYo" type="button">No soy ${esc(yo)}</button>
+    </article>`;
+}
+
+function cuerpoVotacion(r) {
+  if (!puedoVotar(r)) {
+    return `<div class="espera">
+      <div class="aro">★</div>
+      <h2>Llegaste tarde a esta ronda</h2>
+      <p class="micro">Ya había empezado la votación cuando entraste. En la siguiente ronda ya votas.</p>
+    </div>`;
+  }
+
+  prepararVoto(r);
+
+  const doc = miVoto(r);
+  if (doc && doc.listo) return cuerpoEnviado(r);
+
+  const total = (r.categorias || []).length;
+  if (voto.indice >= total) return cuerpoRevisar(r);
+
+  const i = voto.indice;
+  const elegido = voto.picks[i];
+  const lista = nombres().slice().sort((a, b) => a.localeCompare(b, "es"));
+  const avance = Math.round((i / total) * 100);
+
+  return `
+    <div class="voto-paso">
+      <span>Categoría ${i + 1} de ${total}</span>
+      <div class="barra"><i style="width:${avance}%"></i></div>
+    </div>
+    <p class="voto-cat">${esc(r.categorias[i])}</p>
+    <p class="micro">Toca a quién le queda mejor. Puedes votar por ti mismo.</p>
+    <div class="voto-lista">
+      ${lista.map(n => `<button type="button" data-pick="${i}" data-quien="${esc(n)}"
+        class="${elegido === n ? "on" : ""}">${esc(n)}</button>`).join("")}
+    </div>
+    <div class="voto-nav">
+      ${i > 0 ? `<button class="seal ghost small" type="button" data-cat="${i - 1}">← Anterior</button>` : ""}
+      ${elegido ? `<button class="seal ghost small" type="button" data-cat="${Math.min(i + 1, total)}">Siguiente →</button>` : ""}
+    </div>`;
+}
+
+function cuerpoRevisar(r) {
+  const total = (r.categorias || []).length;
+  const faltan = (r.categorias || []).filter((_, i) => !voto.picks[i]).length;
+
+  return `
+    <p class="micro">Revisa tu papeleta. Puedes cambiar lo que quieras antes de enviarla.</p>
+    <ul class="voto-revista">
+      ${(r.categorias || []).map((cat, i) => `
+        <li>
+          <span class="cat">${esc(cat)}</span>
+          <button type="button" data-cat="${i}" class="${voto.picks[i] ? "" : "falta"}">
+            ${voto.picks[i] ? esc(voto.picks[i]) : "Sin elegir"}
+          </button>
+        </li>`).join("")}
+    </ul>
+    ${faltan
+      ? `<p class="micro">Te faltan ${faltan} ${faltan === 1 ? "categoría" : "categorías"}: toca la que falte para elegir.</p>`
+      : `<button class="seal" id="enviarVoto" type="button">Enviar mi voto</button>`}
+    <p class="micro">Un solo envío. Después ya no se puede cambiar.</p>`;
+}
+
+function cuerpoEnviado(r) {
+  const listos = votosDeRonda(VOTOS, E, r.n).filter(v => v.listo).length;
+  const esperados = votantesEsperados(E, GENTE);
+
+  return `
+    <div class="espera">
+      <div class="aro">✓</div>
+      <h2>Voto enviado</h2>
+      <p class="micro">${listos} de ${esperados} ya votaron.</p>
+    </div>
+    <p class="micro">Cuando vote el último, los resultados aparecen aquí y en la tele, categoría por categoría.</p>`;
+}
+
+function cuerpoRevelacion(r) {
+  const total = (r.categorias || []).length;
+  const paso = pasoRevelado(E, r.n);
+
+  if (paso < 0) {
+    return `<div class="espera">
+      <div class="aro">★</div>
+      <h2>Resultados en un momento…</h2>
+      <p class="micro">Guardemos silencio. Empiezan en unos segundos.</p>
+    </div>`;
+  }
+
+  const resultados = contarCategorias(r, votosDeRonda(VOTOS, E, r.n));
+
+  if (paso >= total) {
+    const mios = titulosDe(yo, E, VOTOS);
+    return `
+      <div class="revela-final">
+        <p class="micro">Se acabó la votación de ${esc(tituloVoto(r).toLowerCase())}.</p>
+        <ul class="revela-lista">
+          ${resultados.map(x => `
+            <li>
+              <span class="cat">${esc(x.categoria)}</span>
+              <b>${x.ganadores.length ? x.ganadores.map(esc).join(" · ") : "Sin votos"}</b>
+            </li>`).join("")}
+        </ul>
+        ${mios.length
+          ? `<p class="castigo-aviso">Tus títulos: ${mios.map(esc).join(" · ")}.</p>`
+          : `<p class="micro">Esta vez no te tocó título. Habrá más rondas.</p>`}
+      </div>`;
+  }
+
+  const x = resultados[paso];
+  const sub = (Date.now() - inicioRevelado(E, r.n)) % DURACION_CATEGORIA;
+  const mostrar = sub >= 1800;
+
+  return `
+    <div class="revela">
+      <p class="micro">Categoría ${paso + 1} de ${total}</p>
+      <h3 class="revela-cat">${esc(x.categoria)}</h3>
+      ${mostrar
+        ? `<p class="revela-nombre">${x.ganadores.length ? x.ganadores.map(esc).join(" · ") : "Sin votos"}</p>
+           <p class="micro">${x.votos ? x.votos + (x.votos === 1 ? " voto" : " votos") : ""}${x.ganadores.length > 1 ? " · empate" : ""}</p>`
+        : `<p class="revela-espera" aria-hidden="true">…</p>`}
+    </div>`;
+}
+
+function mirarCierre() {
+  autoCerrarVotacion(store, E, VOTOS, GENTE);
+}
+
 /* ---------- cabecera ---------- */
 
 function cabeza(sub) {
@@ -226,7 +414,9 @@ function cabeza(sub) {
     <p class="center" style="margin:8px 0 0">
       <span class="live${E.fase === "pausa" ? " paused" : ""}">${E.fase === "pausa" ? "En pausa" : "En juego"}</span>
     </p>
-    <div class="clock"><b id="reloj">${fmtReloj(restanteRonda(E))}</b><span>restante</span></div>`;
+    ${esRondaDeVoto(ronda()) && !inicioRevelado(E, E.ronda)
+      ? `<div class="clock voto"><b>Votación</b><span>sin prisa</span></div>`
+      : `<div class="clock"><b id="reloj">${fmtReloj(restanteRonda(E))}</b><span>restante</span></div>`}`;
 }
 
 function subtituloRonda(r) {
@@ -408,6 +598,7 @@ function marcadorCorto() {
 function pantallaFinal() {
   const filas = tablaPuntos(GENTE);
   const miPuesto = filas.findIndex(f => f.nombre === yo);
+  const titulos = titulosDe(yo, E, VOTOS);
   return `
     <article class="letter">
       <div class="exp"><span>Expediente cerrado</span><span class="stamp">Fin</span></div>
@@ -418,6 +609,12 @@ function pantallaFinal() {
       </div>
       <div class="final-puntos"><b>${miPuntos()}</b><span>puntos</span></div>
       <div class="barra"><i style="width:${filas.length ? Math.round((miPuntos() / Math.max(1, filas[0].puntos)) * 100) : 0}%"></i></div>
+      ${titulos.length
+        ? `<div class="titulos">
+            <b>Tus títulos de la noche</b>
+            <ul>${titulos.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+          </div>`
+        : ""}
       <details open style="margin-top:16px">
         <summary style="cursor:pointer;font-size:.72rem;color:var(--muted);font-weight:800;letter-spacing:.1em;text-transform:uppercase">Tabla final</summary>
         <table class="tabla" style="margin-top:8px">
@@ -461,6 +658,12 @@ function enlazar() {
 
   const cambiarM = document.getElementById("misionCambiar");
   if (cambiarM) cambiarM.addEventListener("click", cambiarMision);
+
+  $$("[data-pick]").forEach(b => b.addEventListener("click", () => elegirVoto(Number(b.dataset.pick), b.dataset.quien)));
+  $$("[data-cat]").forEach(b => b.addEventListener("click", () => irCategoria(Number(b.dataset.cat))));
+
+  const enviar = document.getElementById("enviarVoto");
+  if (enviar) enviar.addEventListener("click", enviarVoto);
 }
 
 async function elegirNombre(nombre) {
@@ -613,6 +816,60 @@ async function sumarMision(nombre) {
     const puntos = d.puntos || {};
     return { nombre, puntos: { ...puntos, mision: (puntos.mision || 0) + 1 } };
   });
+}
+
+/* ---------- acciones de votación ---------- */
+
+function irCategoria(i) {
+  const r = ronda();
+  if (!esRondaDeVoto(r)) return;
+  const total = (r.categorias || []).length;
+  voto.indice = Math.max(0, Math.min(i, total));
+  pintar();
+}
+
+function elegirVoto(i, quien) {
+  const r = ronda();
+  if (!esRondaDeVoto(r)) return;
+  if (!nombres().includes(quien)) return;
+
+  voto.picks[i] = quien;
+  voto.indice = Math.min(i + 1, (r.categorias || []).length);
+  guardarVoto(false);
+  pintar();
+}
+
+async function guardarVoto(listo) {
+  const r = ronda();
+  if (!esRondaDeVoto(r) || !yo) return;
+
+  const datos = {
+    nombre: yo,
+    ronda: r.n,
+    partida: E.partida || 0,
+    picks: { ...voto.picks },
+    listo: !!listo,
+    at: Date.now()
+  };
+
+  try {
+    await store.setDoc(COL.votos, claveVoto(E.partida, r.n, yo), datos);
+  } catch (e) {
+    aviso("No se pudo guardar tu voto. Avisa al organizador.");
+  }
+}
+
+async function enviarVoto() {
+  const r = ronda();
+  if (!esRondaDeVoto(r)) return;
+
+  const faltan = (r.categorias || []).filter((_, i) => !voto.picks[i]).length;
+  if (faltan) { aviso("Te faltan " + faltan + " por votar."); return; }
+
+  await guardarVoto(true);
+  voto.enviado = true;
+  aviso("Voto enviado. Suerte.");
+  pintar();
 }
 
 /* ---------- reloj ---------- */
