@@ -597,3 +597,78 @@ body.tv{overflow:hidden;height:100vh;background:
 .mando-vacio p{color:rgba(246,236,217,.7);font-size:.9rem}
 .mando-nota{color:rgba(246,236,217,.6);text-align:center;padding:30px 0}
 
+/* ============================================================
+   Carta festiva · fondo verde con adornos
+   ============================================================ */
+
+.letter{
+  color:var(--cream);
+  background:
+    linear-gradient(180deg,rgba(5,28,18,.82),rgba(5,28,18,.76) 55%,rgba(5,28,18,.66)),
+    url("fondo-carta.jpg") center/cover no-repeat;
+  box-shadow:var(--shadow),0 0 0 1px rgba(216,168,78,.24),0 0 46px rgba(216,168,78,.10);
+}
+.letter::before{background:linear-gradient(90deg,transparent,rgba(216,168,78,.35),transparent)}
+
+.letter .exp{color:rgba(246,236,217,.62)}
+.letter .exp b{color:var(--gold-2)}
+.letter .stamp{border-color:rgba(216,168,78,.62);color:var(--gold-2);box-shadow:inset 0 0 0 1px rgba(216,168,78,.22)}
+.letter .to .kicker{color:var(--gold-2)}
+.letter .to h1{color:var(--cream)}
+.letter .to p{color:rgba(246,236,217,.78)}
+.letter h2{color:var(--cream)}
+.letter .live{color:#8fe0bf}
+.letter .live.paused{color:var(--gold-2)}
+.letter .live.paused::before{background:var(--gold);box-shadow:0 0 0 3px rgba(216,168,78,.18)}
+.letter .clock{color:var(--gold-2);border-color:rgba(216,168,78,.3);background:rgba(0,0,0,.22)}
+.letter .clock span{color:rgba(246,236,217,.55)}
+.letter .step{border-top-color:rgba(246,236,217,.16)}
+.letter .step h3{color:rgba(246,236,217,.6)}
+.letter .step p{color:rgba(246,236,217,.92)}
+.letter .num{background:var(--gold);color:#2f1d05;box-shadow:none}
+.letter .micro{color:rgba(246,236,217,.58)}
+.letter summary{color:rgba(246,236,217,.62)}
+.letter summary:hover{color:var(--gold-2)}
+.letter .reglas{color:rgba(246,236,217,.78)}
+.letter .reglas b{color:var(--gold-2)}
+.letter .reglas li::before{color:var(--gold-2)}
+.letter .finder{border-top-color:rgba(246,236,217,.18)}
+.letter .finder label{color:rgba(246,236,217,.6)}
+.letter .attempts{color:rgba(246,236,217,.55)}
+.letter .attempts b{color:var(--gold-2)}
+.letter .pick button{background:var(--gold);color:#2f1d05}
+.letter .pick button:hover{background:var(--gold-2)}
+.letter .seal.ghost{color:var(--gold-2);border-color:rgba(216,168,78,.5)}
+.letter .mission{border-color:rgba(216,168,78,.3);background:rgba(0,0,0,.26)}
+.letter .mission .lab{color:var(--gold-2)}
+.letter .mission strong{color:var(--cream)}
+.letter .mission p{color:rgba(246,236,217,.8)}
+.letter .stat{background:rgba(0,0,0,.22);border-color:rgba(216,168,78,.2)}
+.letter .stat b{color:var(--gold-2)}
+.letter .stat span{color:rgba(246,236,217,.55)}
+.letter .hecho{background:rgba(44,122,91,.22);border-color:rgba(126,224,180,.35);color:#bff0d8}
+.letter .castigo-aviso{background:rgba(124,31,42,.32);border-color:rgba(216,168,78,.35);color:#f6d6a8}
+.letter .barra{background:rgba(0,0,0,.32)}
+.letter .final-puntos{color:var(--gold-2)}
+.letter .final-puntos span{color:rgba(246,236,217,.55)}
+
+.letter .voto-paso span{color:rgba(246,236,217,.6)}
+.letter .voto-cat{color:var(--gold-2)}
+.letter .voto-lista button{background:rgba(255,249,238,.1);border-color:rgba(216,168,78,.3);color:var(--cream)}
+.letter .voto-lista button:hover{border-color:var(--gold);color:var(--gold-2)}
+.letter .voto-lista button.on{background:var(--gold);border-color:var(--gold);color:#2f1d05}
+.letter .voto-revista li{background:rgba(0,0,0,.24);border-color:rgba(216,168,78,.18)}
+.letter .voto-revista .cat{color:rgba(246,236,217,.75)}
+.letter .voto-revista button{background:rgba(255,249,238,.08);border-color:rgba(216,168,78,.35);color:var(--gold-2)}
+.letter .voto-revista button.falta{color:rgba(246,236,217,.5)}
+.letter .revela-cat{color:var(--gold-2)}
+.letter .revela-nombre{color:var(--cream)}
+.letter .revela-espera{color:rgba(246,236,217,.45)}
+.letter .revela-lista li{background:rgba(0,0,0,.24)}
+.letter .revela-lista .cat{color:rgba(246,236,217,.65)}
+.letter .revela-lista b{color:var(--gold-2)}
+.letter .titulos{background:rgba(216,168,78,.14);border-color:rgba(216,168,78,.35)}
+.letter .titulos>b{color:var(--gold-2)}
+.letter .titulos li{background:rgba(0,0,0,.24);color:var(--gold-2)}
+.letter .titulos-ganados{margin:14px 0 0;padding:12px 14px;border-radius:10px;background:rgba(216,168,78,.16);border:1px solid rgba(216,168,78,.4);color:var(--gold-2);font-size:.84rem;font-weight:700}
+

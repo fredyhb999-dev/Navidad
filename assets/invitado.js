@@ -406,7 +406,7 @@ function cuerpoRevelacion(r) {
             </li>`).join("")}
         </ul>
         ${mios.length
-          ? `<p class="castigo-aviso">Tus títulos: ${mios.map(esc).join(" · ")}.</p>`
+          ? `<p class="titulos-ganados">Tus títulos: ${mios.map(esc).join(" · ")}.</p>`
           : `<p class="micro">Esta vez no te tocó título. Habrá más rondas.</p>`}
       </div>`;
   }
@@ -609,7 +609,7 @@ function marcadorCorto() {
       <div class="stat"><b>${desglosePuntos(miDoc()).mision}</b><span>Misiones</span></div>
     </div>
     <details style="margin-top:12px">
-      <summary style="cursor:pointer;font-size:.72rem;color:var(--muted);font-weight:800;letter-spacing:.1em;text-transform:uppercase">Marcador</summary>
+      <summary style="cursor:pointer;font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase">Marcador</summary>
       <table class="tabla" style="margin-top:8px">
         <tbody>${filas.map(f => `<tr><td>${esc(f.nombre)}${f.nombre === yo ? " (tú)" : ""}</td><td>${f.puntos}</td></tr>`).join("")}</tbody>
       </table>
@@ -639,7 +639,7 @@ function pantallaFinal() {
           </div>`
         : ""}
       <details open style="margin-top:16px">
-        <summary style="cursor:pointer;font-size:.72rem;color:var(--muted);font-weight:800;letter-spacing:.1em;text-transform:uppercase">Tabla final</summary>
+        <summary style="cursor:pointer;font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase">Tabla final</summary>
         <table class="tabla" style="margin-top:8px">
           <tbody>${filas.map((f, i) => `<tr><td>${i + 1} · ${esc(f.nombre)}${f.nombre === yo ? " (tú)" : ""}</td><td>${f.puntos}</td></tr>`).join("")}</table>
       </details>
