@@ -108,7 +108,9 @@ function mando() {
   const esperados = votacion ? votantesEsperados(E, GENTE) : 0;
   const listos = votacion ? votosDeRonda(VOTOS, E, r.n).filter(v => v.listo).length : 0;
   const cerrada = votacion ? !!inicioRevelado(E, r.n) : false;
-  const activas = Object.values(MISIONES).filter(m => m.estado === "activa");
+  const activas = Object.values(MISIONES).filter(m =>
+    m.estado === "activa" && (m.partida || 0) === ((E && E.partida) || 0)
+  );
   const nombres = E.gente || [];
 
   return `

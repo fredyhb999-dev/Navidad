@@ -334,7 +334,8 @@ function panelGentePuntos() {
 }
 
 function panelMisiones() {
-  const activas = Object.values(MISIONES).filter(m => m.estado === "activa");
+  const partida = (E && E.partida) || 0;
+  const activas = Object.values(MISIONES).filter(m => m.estado === "activa" && (m.partida || 0) === partida);
   return `
     <section class="panel">
       <h2>Misiones activas <span>${activas.length}</span></h2>
@@ -866,6 +867,9 @@ async function nuevaPartida() {
   if (!confirm("Esto borra los puntos y vuelve al inicio. ¿Seguir?")) return;
   await Promise.all(Object.keys(VOTOS).map(id =>
     store.borrarDoc(COL.votos, id).catch(() => {})
+  ));
+  await Promise.all(Object.keys(MISIONES).map(id =>
+    store.borrarDoc(COL.misiones, id).catch(() => {})
   ));
   await Promise.all(Object.values(GENTE).map(d =>
     store.setDoc(COL.gente, claveGente(d.nombre), {

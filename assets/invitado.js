@@ -30,8 +30,9 @@ function ronda() { return E ? rondaDe(E, E.ronda) : null; }
 function enJuego() { return E && (E.fase === "jugando" || E.fase === "pausa"); }
 
 function misionMia() {
+  const partida = (E && E.partida) || 0;
   return Object.values(MISIONES)
-    .filter(m => m && m.estado === "activa" && (m.a === yo || m.b === yo))
+    .filter(m => m && m.estado === "activa" && (m.partida || 0) === partida && (m.a === yo || m.b === yo))
     .sort((a, b) => (b.at || 0) - (a.at || 0))[0];
 }
 
