@@ -476,7 +476,7 @@ function cuerpoBusqueda(r) {
           <p class="note" style="margin-top:8px">${esc(seña)}</p></div></div>
         <div class="step"><div class="num">4</div><div><h3>Cuando lo tengas</h3>
           <p>Toca <b>Lo encontré</b> y elige su nombre.</p></div></div>
-        ${ya ? "" : selectorEncontrar()}`;
+        ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y misión sorteada.</p>` : selectorEncontrar()}`;
     }
     const frase = r.pregunta !== undefined && C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][1] : "";
     const ya = !!(miDoc().hechos || {})["r" + r.n + "_finde"];
@@ -488,7 +488,7 @@ function cuerpoBusqueda(r) {
         <p class="note" style="margin-top:8px">${esc(frase)}</p></div></div>
       <div class="step"><div class="num">3</div><div><h3>Cuando la escuches</h3>
         <p>Toca <b>Lo encontré</b> y elige su nombre.</p></div></div>
-      ${ya ? "" : selectorEncontrar()}`;
+      ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y misión sorteada.</p>` : selectorEncontrar()}`;
   }
 
   if (r.modo === "locura") {
@@ -521,22 +521,24 @@ function cuerpoBusqueda(r) {
 }
 
 function selectorEncontrar() {
-  const intento = (miDoc().intentos || {})["r" + E.ronda];
+  const usados = Number((miDoc().intentos || {})["r" + E.ronda]) || 0;
+  const quedan = Math.max(0, 2 - usados);
+  const bloqueado = quedan === 0;
   const otros = nombres().filter(n => n !== yo).sort();
-  const usados = (miDoc().hechos || {})["r" + E.ronda + "_finde"];
-  if (usados) return "";
+  const hecho = (miDoc().hechos || {})["r" + E.ronda + "_finde"];
+  if (hecho) return "";
   return `
     <div class="finder">
       <label for="quien">¿A quién encontraste?</label>
       <div class="pick">
-        <select id="quien" ${intento ? "disabled" : ""}>
+        <select id="quien" ${bloqueado ? "disabled" : ""}>
           ${otros.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}
         </select>
-        <button id="encontre" type="button" ${intento ? "disabled" : ""}>Lo encontré</button>
+        <button id="encontre" type="button" ${bloqueado ? "disabled" : ""}>Lo encontré</button>
       </div>
-      <p class="attempts">${intento
-        ? "Ya usaste tu intento de esta ronda. El nombre real no se revela."
-        : "Un solo intento por ronda. Si fallas, sigue buscando."}</p>
+      <p class="attempts">${bloqueado
+        ? "Ya usaste tus dos intentos de esta ronda. El nombre real no se revela."
+        : `Te ${quedan === 1 ? "queda 1 intento" : "quedan 2 intentos"}. Si fallas, el nombre real no se revela.`}</p>
     </div>`;
 }
 
@@ -672,7 +674,12 @@ function enlazar() {
 
   const quien = document.getElementById("quien");
   const boton = document.getElementById("encontre");
-  if (boton) boton.addEventListener("click", () => buscar(quien.value));
+  if (boton) boton.addEventListener("click", () => {
+    const nombre = quien.value;
+    if (!nombre) return;
+    if (!confirm(`¿Confirmas que encontraste a ${nombre}?`)) return;
+    buscar(nombre);
+  });
 
   const reto = document.getElementById("cumpliReto");
   if (reto) reto.addEventListener("click", () => cumplir("reto"));
@@ -736,12 +743,24 @@ async function buscar(nombre) {
   if (nombre === yo) return;
 
   if (nombre !== r.amigo) {
-    await store.txDoc(COL.gente, miClave(), (d) => {
+    let usados = 0;
+    const res = await store.txDoc(COL.gente, miClave(), (d) => {
       const intentos = d.intentos || {};
-      if (intentos["r" + r.n]) return null;
-      return { intentos: { ...intentos, ["r" + r.n]: Date.now() } };
+      usados = Number(intentos["r" + r.n]) || 0;
+      if (usados >= 2) return null;
+      return { intentos: { ...intentos, ["r" + r.n]: usados + 1 } };
     });
-    aviso("No era " + nombre + ". Sigue buscando: el nombre real no se revela.");
+
+    if (!res) {
+      aviso("Ya usaste tus dos intentos de esta ronda.");
+      pintar();
+      return;
+    }
+
+    const quedan = Math.max(0, 2 - (usados + 1));
+    aviso(quedan
+      ? `No era ${nombre}. Te queda ${quedan} intento.`
+      : `No era ${nombre}. Ya no te quedan intentos esta ronda.`);
     pintar();
     return;
   }
