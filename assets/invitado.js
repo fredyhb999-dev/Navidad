@@ -15,6 +15,7 @@ let relojTimer = null;
 let vistoTimer = null;
 let autoTimer = null;
 let voto = { partida: null, ronda: null, indice: 0, picks: {}, enviado: false };
+let portada = true;
 
 const app = () => document.getElementById("app");
 
@@ -117,16 +118,21 @@ function marcarVisto() {
 /* ---------- pintura ---------- */
 
 function pintar() {
-  if (!store || !E) return;
-  if (yo && !nombres().includes(yo)) yo = null;
+  if (!store) return;
 
   let html;
-  if (!yo && !bienvenidaVista()) html = pantallaBienvenida();
-  else if (!nombres().length) html = pantallaPreparando();
-  else if (!yo) html = pantallaEntrada();
-  else if (E.fase === "final") html = pantallaFinal();
-  else if (!enJuego()) html = pantallaEspera();
-  else html = pantallaCarta();
+  if (portada) {
+    html = pantallaBienvenida();
+  } else {
+    if (!E) return;
+    if (yo && !nombres().includes(yo)) yo = null;
+
+    if (!nombres().length) html = pantallaPreparando();
+    else if (!yo) html = pantallaEntrada();
+    else if (E.fase === "final") html = pantallaFinal();
+    else if (!enJuego()) html = pantallaEspera();
+    else html = pantallaCarta();
+  }
 
   if (html !== ultimoHtml) {
     const y = esRondaDeVoto(rondaDe(E, E.ronda)) ? window.scrollY : 0;
@@ -164,15 +170,10 @@ function pantallaBienvenida() {
       <div class="to">
         <div class="kicker">Nochebuena 2026</div>
         <h1>Misión Secreta</h1>
-        <p>Un sobre, una misión y un secreto para cada uno.</p>
+        <p>Un sobre, una misión y un secreto.</p>
       </div>
       <button class="portada-btn" id="entrarBienvenida" type="button">Entrar a la Nochebuena</button>
-      <p class="micro center">Solo tú verás tu carta.</p>
     </article>`;
-}
-
-function bienvenidaVista() {
-  return localStorage.getItem("nv_bienvenida") === "1";
 }
 
 function pantallaEntrada() {
@@ -664,7 +665,7 @@ function enlazar() {
 
   const entrarPortada = document.getElementById("entrarBienvenida");
   if (entrarPortada) entrarPortada.addEventListener("click", () => {
-    localStorage.setItem("nv_bienvenida", "1");
+    portada = false;
     ultimoHtml = "";
     pintar();
   });

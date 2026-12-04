@@ -481,7 +481,6 @@ body.tv{overflow:hidden;height:100vh;background:
 }
 .portada-btn:hover{filter:brightness(1.07)}
 .portada-btn:active{transform:translateY(1px)}
-.portada .micro{margin-top:12px}
 
 /* ============================================================
    Rondas de votación
