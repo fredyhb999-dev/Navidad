@@ -121,7 +121,8 @@ function pintar() {
   if (yo && !nombres().includes(yo)) yo = null;
 
   let html;
-  if (!nombres().length) html = pantallaPreparando();
+  if (!yo && !bienvenidaVista()) html = pantallaBienvenida();
+  else if (!nombres().length) html = pantallaPreparando();
   else if (!yo) html = pantallaEntrada();
   else if (E.fase === "final") html = pantallaFinal();
   else if (!enJuego()) html = pantallaEspera();
@@ -151,6 +152,27 @@ function pantallaPreparando() {
         <p class="micro">En cuanto anote tu nombre, aparecerá aquí. No cierres esta página.</p>
       </div>
     </article>`;
+}
+
+function pantallaBienvenida() {
+  return `
+    <article class="letter portada">
+      <div class="exp"><span>Expediente <b>N.º 01</b></span><span class="stamp">Nochebuena</span></div>
+      <div class="portada-img">
+        <img src="assets/bienvenida.jpg" alt="Santa con lentes sosteniendo un sobre con un sello navideño">
+      </div>
+      <div class="to">
+        <div class="kicker">Nochebuena 2026</div>
+        <h1>Misión Secreta</h1>
+        <p>Un sobre, una misión y un secreto para cada uno.</p>
+      </div>
+      <button class="portada-btn" id="entrarBienvenida" type="button">Entrar a la Nochebuena</button>
+      <p class="micro center">Solo tú verás tu carta.</p>
+    </article>`;
+}
+
+function bienvenidaVista() {
+  return localStorage.getItem("nv_bienvenida") === "1";
 }
 
 function pantallaEntrada() {
@@ -636,6 +658,13 @@ function enlazar() {
   if (cambiar) cambiar.addEventListener("click", () => {
     localStorage.removeItem("nv_yo");
     yo = null;
+    ultimoHtml = "";
+    pintar();
+  });
+
+  const entrarPortada = document.getElementById("entrarBienvenida");
+  if (entrarPortada) entrarPortada.addEventListener("click", () => {
+    localStorage.setItem("nv_bienvenida", "1");
     ultimoHtml = "";
     pintar();
   });

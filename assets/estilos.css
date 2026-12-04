@@ -459,6 +459,31 @@ body.tv{overflow:hidden;height:100vh;background:
 }
 
 /* ============================================================
+   Portada de bienvenida
+   ============================================================ */
+
+.portada{padding-top:20px}
+.portada-img{
+  width:min(100%,320px);margin:14px auto 2px;aspect-ratio:1;
+  border-radius:12%;overflow:hidden;
+  box-shadow:0 16px 30px rgba(43,20,6,.3),0 0 0 7px rgba(216,168,78,.16),0 0 0 8px rgba(124,31,42,.08);
+}
+.portada-img img{display:block;width:100%;height:100%;object-fit:cover}
+.portada .to{margin-top:14px}
+.portada .to h1{font-size:2.5rem}
+.portada-btn{
+  display:block;width:100%;margin-top:18px;padding:16px 18px;border:0;border-radius:12px;
+  background:linear-gradient(180deg,#d8453c 0%,#a5222b 55%,#7c1f2a 100%);
+  color:#fff6e6;font-weight:800;font-size:.92rem;letter-spacing:.1em;text-transform:uppercase;
+  cursor:pointer;
+  box-shadow:0 12px 24px rgba(124,31,42,.35),inset 0 1px 0 rgba(255,255,255,.28);
+  transition:filter .15s ease,transform .15s ease;
+}
+.portada-btn:hover{filter:brightness(1.07)}
+.portada-btn:active{transform:translateY(1px)}
+.portada .micro{margin-top:12px}
+
+/* ============================================================
    Rondas de votación
    ============================================================ */
 
