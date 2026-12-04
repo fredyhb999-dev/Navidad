@@ -207,20 +207,27 @@ function pantallaCarta() {
 
   if (r.tipo === "voto") return pantallaVoto(r);
 
-  let cuerpo;
-  if (r.tipo === "busqueda") cuerpo = cuerpoBusqueda(r);
-  else if (r.tipo === "personal") cuerpo = cuerpoPersonal(r);
-  else cuerpo = cuerpoGrupal(r);
+  let cuerpo, titulo;
+  if (r.tipo === "busqueda") {
+    cuerpo = cuerpoBusqueda(r);
+    titulo = tituloBusqueda(r);
+  } else if (r.tipo === "personal") {
+    cuerpo = cuerpoPersonal(r);
+    titulo = "Lo que te toca";
+  } else {
+    cuerpo = cuerpoGrupal(r);
+    titulo = "Lo que toca al grupo";
+  }
 
   const pausa = E.fase === "pausa"
     ? `<p class="castigo-aviso">La ronda está en pausa. El reloj se detuvo.</p>` : "";
 
   return `
     <article class="letter">
-      ${cabeza(subtituloRonda(r))}
+      ${cabeza("Tu indicación para esta ronda.")}
       ${pausa}
-      <div class="round-tag">Ronda ${E.ronda} de ${n} · ${etiquetaTipo(r)}</div>
-      <h2>${tituloRonda(r)}</h2>
+      <div class="round-tag">Ronda ${E.ronda} de ${n}</div>
+      <h2>${esc(titulo)}</h2>
       ${cuerpo}
       ${bloqueMision()}
       ${bloqueCastigo()}
@@ -419,20 +426,9 @@ function cabeza(sub) {
       : `<div class="clock"><b id="reloj">${fmtReloj(restanteRonda(E))}</b><span>restante</span></div>`}`;
 }
 
-function subtituloRonda(r) {
-  if (r.tipo === "busqueda") return r.busca === yo ? "Te toca buscar a tu amigo secreto." : "Alguien anda buscando a su amigo secreto.";
-  if (r.tipo === "personal") return "Tu reto personal de esta ronda.";
-  return "Reto para todo el grupo.";
-}
-
-function etiquetaTipo(r) {
-  return r.tipo === "busqueda" ? "búsqueda" : r.tipo === "personal" ? "reto personal" : "reto de grupo";
-}
-
-function tituloRonda(r) {
-  if (r.tipo === "personal") return "Tu reto de la ronda";
-  if (r.tipo === "grupal") return "Reto para todos";
-  return r.busca === yo ? "Encuentra a tu amigo secreto" : "La señal de esta ronda";
+function tituloBusqueda(r) {
+  if (r.busca === yo) return "Busca a tu amigo secreto";
+  return r.modo === "locura" ? "Cuando pase esto" : "Cuando te pregunten";
 }
 
 /* ---------- ronda de búsqueda ---------- */
@@ -445,25 +441,24 @@ function cuerpoBusqueda(r) {
       const ya = !!(miDoc().hechos || {})["r" + r.n + "_finde"];
       return `
         <div class="step"><div class="num">1</div><div><h3>Tu objetivo</h3>
-          <p>Busca a <b>${esc(r.amigo)}</b> sin que se dé cuenta de que lo estás buscando.</p></div></div>
-        <div class="step"><div class="num">2</div><div><h3>La locura</h3>
-          <p>Haz esto frente a todos, sin explicar nada:</p>
+          <p>Encuentra a <b>${esc(r.amigo)}</b> sin que se dé cuenta de que lo buscas.</p></div></div>
+        <div class="step"><div class="num">2</div><div><h3>Haz esto</h3>
           <p class="note" style="margin-top:8px">${esc(C.locuras[r.locura] || C.locuras[0])}</p>
-          <p class="micro">Tu amigo secreto te responderá con esta seña:</p>
-          <p class="note" style="margin-top:6px">${esc(seña)}</p>
-          <p class="micro">Los demás harán respuestas distintas.</p></div></div>
+          <p class="micro">Frente a todos.</p></div></div>
         <div class="step"><div class="num">3</div><div><h3>Cuando te responda</h3>
-          <p>Toca <b>Lo encontré</b> y elige su nombre. La app sortea la misión y la víctima al instante.</p></div></div>
+          <p>Si alguien hace esto, es tu amigo:</p>
+          <p class="note" style="margin-top:8px">${esc(seña)}</p></div></div>
+        <div class="step"><div class="num">4</div><div><h3>Cuando lo tengas</h3>
+          <p>Toca <b>Lo encontré</b> y elige su nombre.</p></div></div>
         ${ya ? "" : selectorEncontrar()}`;
     }
     const frase = r.pregunta !== undefined && C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][1] : "";
     const ya = !!(miDoc().hechos || {})["r" + r.n + "_finde"];
     return `
-      <div class="step"><div class="num">1</div><div><h3>Tu pregunta</h3>
-        <p>Pregúntale al grupo:</p>
+      <div class="step"><div class="num">1</div><div><h3>Pregunta esto</h3>
         <p class="note" style="margin-top:8px">${esc(C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][0] : "")}</p></div></div>
-      <div class="step"><div class="num">2</div><div><h3>La señal</h3>
-        <p>Tu amigo secreto contestará con naturalidad, pero meterá esta frase:</p>
+      <div class="step"><div class="num">2</div><div><h3>Cuando te respondan</h3>
+        <p>Si alguien mete esta frase, es tu amigo:</p>
         <p class="note" style="margin-top:8px">${esc(frase)}</p></div></div>
       <div class="step"><div class="num">3</div><div><h3>Cuando la escuches</h3>
         <p>Toca <b>Lo encontré</b> y elige su nombre.</p></div></div>
@@ -473,25 +468,23 @@ function cuerpoBusqueda(r) {
   if (r.modo === "locura") {
     const mia = r.respuestas ? r.respuestas[yo] : undefined;
     return `
-      <div class="step"><div class="num">1</div><div><h3>Alguien hará esto</h3>
+      <div class="step"><div class="num">1</div><div><h3>Cuando pase esto</h3>
         <p>${esc(C.locuras[r.locura] || C.locuras[0])}</p></div></div>
-      <div class="step"><div class="num">2</div><div><h3>Tu respuesta</h3>
+      <div class="step"><div class="num">2</div><div><h3>Haz esto</h3>
         ${mia !== undefined
-          ? `<p>Cuando lo veas, haz inmediatamente:</p><p class="note" style="margin-top:8px">${esc(C.respuestas[mia])}</p>`
-          : `<p>No tienes seña asignada esta ronda. Disfruta el espectáculo.</p>`}
-        <p class="micro">Sin explicar nada. Cada quien tiene una respuesta distinta.</p></div></div>`;
+          ? `<p class="note" style="margin-top:8px">${esc(C.respuestas[mia])}</p>`
+          : `<p>Esta ronda no tienes nada que hacer.</p>`}</div></div>`;
   }
 
   const frase = r.pregunta !== undefined && C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][1] : "";
   const soyAmigo = r.amigo === yo;
   return `
-    <div class="step"><div class="num">1</div><div><h3>La pregunta</h3>
-      <p>Alguien preguntará:</p>
+    <div class="step"><div class="num">1</div><div><h3>Cuando te pregunten</h3>
       <p class="note" style="margin-top:8px">${esc(C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][0] : "")}</p></div></div>
-    <div class="step"><div class="num">2</div><div><h3>Tu papel</h3>
+    <div class="step"><div class="num">2</div><div><h3>Contesta</h3>
       ${soyAmigo
-        ? `<p>Contesta con naturalidad y mete esta frase:</p><p class="note" style="margin-top:8px">${esc(frase)}</p><p class="micro">Que suene como si nada.</p>`
-        : `<p>Contesta con naturalidad. No tienes que hacer nada más.</p>`}
+        ? `<p>Con naturalidad, y mete esta frase:</p><p class="note" style="margin-top:8px">${esc(frase)}</p>`
+        : `<p>Con naturalidad.</p>`}
     </div></div>`;
 }
 
@@ -525,7 +518,6 @@ function cuerpoPersonal(r) {
   const hecho = !!(miDoc().hechos || {})["r" + r.n + "_reto"];
   return `
     <p class="note">${esc(C.retos[idx])}</p>
-    <p class="micro">Nadie más tiene este reto. No expliques por qué lo haces.</p>
     ${hecho
       ? `<p class="hecho">Ya lo marcaste como cumplido.</p>`
       : `<button class="seal" id="cumpliReto" type="button">Lo cumplí · +1 punto</button>`}`;
@@ -535,7 +527,6 @@ function cuerpoGrupal(r) {
   const hecho = !!(miDoc().hechos || {})["r" + r.n + "_grupal"];
   return `
     <p class="note">${esc(C.grupales[r.grupal] || C.grupales[0])}</p>
-    <p class="micro">Lo hace todo el grupo al mismo tiempo.</p>
     ${hecho
       ? `<p class="hecho">Ya lo marcaste como cumplido.</p>`
       : `<button class="seal" id="cumpliGrupal" type="button">Lo logramos · +1 punto</button>`}`;
