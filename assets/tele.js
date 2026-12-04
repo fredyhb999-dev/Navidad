@@ -5,7 +5,6 @@
 
 let store = null;
 let E = null;
-let C = CONTENIDO;
 let GENTE = {};
 let VOTOS = {};
 let ultimoHtml = "";
@@ -32,7 +31,6 @@ async function iniciar() {
     alCambiar();
     pintar();
   });
-  store.contenido((doc) => { if (doc && doc.listas) C = doc.listas; pintar(); });
   store.gente((todos) => { GENTE = todos || {}; autoCerrarVotacion(store, E, VOTOS, GENTE); pintar(); });
   store.votos((todos) => { VOTOS = todos || {}; autoCerrarVotacion(store, E, VOTOS, GENTE); pintar(); });
 
@@ -105,16 +103,13 @@ function vistaRonda() {
   document.getElementById("tvEstado").textContent = pausa ? "En pausa" : `Ronda ${E.ronda}`;
   document.getElementById("tvEstado").className = "pill " + (pausa ? "person" : "search");
 
-  const contenido = r ? textoPublico(r) : "";
-
   return `
     <div class="tv-cuerpo">
       <div class="tv-izq">
-        <div class="tv-ronda">${pausa ? "En pausa" : `Ronda ${E.ronda} de ${totalRondas()}`} · ${r ? etiqueta(r) : ""}</div>
-        <h1 class="tv-titulo">${r ? titulo(r) : "Preparando la ronda"}</h1>
+        <div class="tv-ronda">${pausa ? "En pausa" : `Ronda ${E.ronda} de ${totalRondas()}`}</div>
+        <h1 class="tv-titulo">${pausa ? "En pausa" : "La ronda está en marcha"}</h1>
         <div class="tv-timer${pausa ? " corto" : ""}" id="tvReloj">${fmtReloj(restanteRonda(E))}</div>
-        <p class="tv-pie">${r ? pie(r) : ""}</p>
-        ${contenido}
+        <p class="tv-pie">${pausa ? "El reloj se detuvo." : "Sigue tu carta. Todo lo que te toca está en tu teléfono."}</p>
       </div>
       <aside class="tv-der">
         <div class="tv-score">
@@ -237,42 +232,6 @@ function revelacionTV(r) {
 
 function tituloVotoTV(r) {
   return (typeof NOMBRES_VOTO !== "undefined" && NOMBRES_VOTO[r.clase]) || "Votación";
-}
-
-function etiqueta(r) {
-  return r.tipo === "busqueda"
-    ? `búsqueda · ${r.modo}`
-    : r.tipo === "personal" ? "reto personal" : "reto de grupo";
-}
-
-function titulo(r) {
-  if (r.tipo === "personal") return "Cada quien su reto";
-  if (r.tipo === "grupal") return "Reto para todos";
-  return r.modo === "locura" ? "La locura de la ronda" : "La pregunta de la ronda";
-}
-
-function pie(r) {
-  if (r.tipo === "busqueda") {
-    return r.modo === "locura"
-      ? "Quien busca ya sabe a quién. Los demás solo responden."
-      : "Escucha con atención: hay una frase escondida.";
-  }
-  if (r.tipo === "personal") return "Cada invitado tiene el suyo en su carta. Nadie más lo ve.";
-  return "Lo hace todo el grupo al mismo tiempo.";
-}
-
-function textoPublico(r) {
-  if (r.tipo === "grupal") {
-    const t = C.grupales[r.grupal] || "";
-    return `<div class="tv-locura"><b>Reto de grupo</b>${esc(t)}</div>`;
-  }
-  if (r.tipo === "personal") return "";
-  if (r.modo === "locura") {
-    const t = C.locuras[r.locura] || "";
-    return `<div class="tv-locura"><b>Locura de la ronda</b>${esc(t)}</div>`;
-  }
-  const p = C.preguntas[r.pregunta];
-  return `<div class="tv-locura"><b>Pregunta de la ronda</b>${esc(p ? p[0] : "")}</div>`;
 }
 
 /* ---------- final ---------- */

@@ -428,7 +428,8 @@ function cabeza(sub) {
 
 function tituloBusqueda(r) {
   if (r.busca === yo) return "Busca a tu amigo secreto";
-  return r.modo === "locura" ? "Cuando pase esto" : "Cuando te pregunten";
+  if (r.modo === "locura") return "Cuando pase esto";
+  return r.amigo === yo ? "Cuando te pregunten" : "La ronda está en marcha";
 }
 
 /* ---------- ronda de búsqueda ---------- */
@@ -476,15 +477,21 @@ function cuerpoBusqueda(r) {
           : `<p>Esta ronda no tienes nada que hacer.</p>`}</div></div>`;
   }
 
+  // En las rondas de pregunta solo participan el que busca y el amigo secreto.
+  if (r.amigo !== yo) {
+    return `<div class="espera">
+      <div class="aro">★</div>
+      <p class="micro">Disfruta la fiesta. Cuando te toque, tu carta te lo dirá.</p>
+    </div>`;
+  }
+
   const frase = r.pregunta !== undefined && C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][1] : "";
-  const soyAmigo = r.amigo === yo;
   return `
     <div class="step"><div class="num">1</div><div><h3>Cuando te pregunten</h3>
       <p class="note" style="margin-top:8px">${esc(C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][0] : "")}</p></div></div>
     <div class="step"><div class="num">2</div><div><h3>Contesta</h3>
-      ${soyAmigo
-        ? `<p>Con naturalidad, y mete esta frase:</p><p class="note" style="margin-top:8px">${esc(frase)}</p>`
-        : `<p>Con naturalidad.</p>`}
+      <p>Con naturalidad, y mete esta frase:</p>
+      <p class="note" style="margin-top:8px">${esc(frase)}</p>
     </div></div>`;
 }
 
