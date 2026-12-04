@@ -629,6 +629,7 @@ body.tv .tv-der{background:rgba(0,0,0,.3)}
 .letter .step{border-top-color:rgba(246,236,217,.16)}
 .letter .step h3{color:rgba(246,236,217,.6)}
 .letter .step p{color:rgba(246,236,217,.92)}
+.letter .step p.note,.letter p.note{color:#3b2a12}
 .letter .num{background:var(--gold);color:#2f1d05;box-shadow:none}
 .letter .micro{color:rgba(246,236,217,.58)}
 .letter summary{color:rgba(246,236,217,.62)}
