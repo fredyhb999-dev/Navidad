@@ -96,7 +96,8 @@ function panel() {
       <div class="mando-vacio">
         <h1>Partida terminada</h1>
         <p>La tabla final ya está en la tele y en el panel.</p>
-      </div>`;
+      </div>
+      <button class="mando-btn wide gold" id="reiniciar" type="button">Volver a jugar</button>`;
   }
   return mando();
 }
@@ -154,6 +155,7 @@ function mando() {
       <button class="mando-btn wide" id="castigoAplicar" type="button">Mandar castigo</button>
     </section>
 
+    <button class="mando-btn wide" id="reiniciar" type="button">Volver a jugar · conserva puntos</button>
     <button class="mando-btn wide danger" id="terminar" type="button">Terminar la partida</button>`;
 }
 
@@ -224,9 +226,27 @@ function enlazar() {
     await terminarPartida(store);
     aviso("Partida terminada.");
   });
+
+  const reiniciar = document.getElementById("reiniciar");
+  if (reiniciar) reiniciar.addEventListener("click", reiniciarPartida);
 }
 
 /* ---------- acciones ---------- */
+
+async function reiniciarPartida() {
+  if (!confirm("¿Empezar otra partida con las mismas personas? Los puntos se conservan.")) return;
+
+  await Promise.all(Object.keys(VOTOS).map(id =>
+    store.borrarDoc(COL.votos, id).catch(() => {})
+  ));
+  await Promise.all(Object.keys(MISIONES).map(id =>
+    store.borrarDoc(COL.misiones, id).catch(() => {})
+  ));
+
+  const res = await reiniciarJuego(store, E, C, "mando");
+  if (!res) { aviso("Hacen falta al menos " + MIN_GENTE + " invitados."); return; }
+  aviso("Partida nueva. Los puntos quedaron como estaban.");
+}
 
 async function sumar(m) {
   await sumarMinutosRonda(store, m);

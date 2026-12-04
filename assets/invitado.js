@@ -14,7 +14,7 @@ let ultimaRonda = null;
 let relojTimer = null;
 let vistoTimer = null;
 let autoTimer = null;
-let voto = { ronda: null, indice: 0, picks: {}, enviado: false };
+let voto = { partida: null, ronda: null, indice: 0, picks: {}, enviado: false };
 
 const app = () => document.getElementById("app");
 
@@ -252,11 +252,14 @@ function puedoVotar(r) {
 }
 
 function prepararVoto(r) {
-  if (voto.ronda === r.n) return;
+  const partida = E.partida || 0;
+  if (voto.partida === partida && voto.ronda === r.n) return;
+
   const doc = miVoto(r);
   const picks = (doc && doc.picks) ? { ...doc.picks } : {};
   const pendiente = (r.categorias || []).findIndex((_, i) => !picks[i]);
   voto = {
+    partida,
     ronda: r.n,
     indice: pendiente === -1 ? (r.categorias || []).length : pendiente,
     picks,

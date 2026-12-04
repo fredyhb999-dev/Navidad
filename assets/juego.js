@@ -513,6 +513,34 @@ async function terminarPartida(store) {
   return store.setEstado({ fase: "final", finRonda: 0 });
 }
 
+/* Empieza una partida nueva con las mismas personas y los puntos que ya tienen. */
+async function reiniciarJuego(store, estado, contenido, quien) {
+  const nombres = (estado && estado.gente) || [];
+  if (nombres.length < MIN_GENTE) return null;
+
+  const semilla = semillaNueva();
+  const guion = construirGuion(nombres, semilla, contenido);
+  const ahora = Date.now();
+  const minutos = estado.minutos || 10;
+
+  await Promise.all(nombres.map(nombre =>
+    store.setDoc(COL.gente, claveGente(nombre), {
+      hechos: {}, intentos: {}, castigos: [], tarde: false, mision: null
+    }).catch(() => {})
+  ));
+
+  await store.setEstado({
+    fase: "jugando", ronda: 1, rondas: guion.total,
+    guion, semilla, partida: ahora, inicio: ahora,
+    finRonda: ahora + minutos * 60000,
+    campana: null, cierres: {}, ultimoCastigo: null, avisoTarde: null,
+    restantePausa: null
+  });
+
+  if (await reclamarCampana(store, 1, quien)) sonarAlexa(estado.alexa);
+  return { guion };
+}
+
 async function cerrarMisionDe(store, m, estado) {
   if (!m || m.estado !== "activa") return false;
 

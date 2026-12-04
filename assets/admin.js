@@ -204,6 +204,7 @@ function vistaMarcha() {
       <button class="btn" id="mas2">+2 min</button>
       <button class="btn" id="mas5">+5 min</button>
       <button class="btn" id="campana">🔔 Tocar campana</button>
+      <button class="btn" id="reiniciar">Volver a jugar</button>
       <button class="btn danger" id="terminar">Terminar</button>
     </div>
 
@@ -250,6 +251,7 @@ function vistaFinal() {
         </table>
         ${panelTitulosFinal()}
         <div class="controls" style="margin-top:14px">
+          <button class="btn" id="reiniciarFinal">Volver a jugar (conserva puntos)</button>
           <button class="btn gold" id="nuevaPartida">Nueva partida (borra puntos)</button>
           <button class="btn danger" id="volverLobby">Volver al inicio sin borrar</button>
         </div>
@@ -692,6 +694,12 @@ function enlazar() {
   const terminar = document.getElementById("terminar");
   if (terminar) terminar.addEventListener("click", terminarJuego);
 
+  const reiniciar = document.getElementById("reiniciar");
+  if (reiniciar) reiniciar.addEventListener("click", reiniciarPartida);
+
+  const reiniciarFinal = document.getElementById("reiniciarFinal");
+  if (reiniciarFinal) reiniciarFinal.addEventListener("click", reiniciarPartida);
+
   const guardarMin = document.getElementById("guardarMinutos");
   if (guardarMin) guardarMin.addEventListener("click", async () => {
     const min = Number(document.getElementById("minutos").value) || 10;
@@ -861,6 +869,21 @@ async function sumarMinutos(m) {
 async function terminarJuego() {
   if (!confirm("¿Terminar la partida y mostrar la tabla final?")) return;
   await terminarPartida(store);
+}
+
+async function reiniciarPartida() {
+  if (!confirm("¿Empezar otra partida con las mismas personas? Los puntos se conservan.")) return;
+
+  await Promise.all(Object.keys(VOTOS).map(id =>
+    store.borrarDoc(COL.votos, id).catch(() => {})
+  ));
+  await Promise.all(Object.keys(MISIONES).map(id =>
+    store.borrarDoc(COL.misiones, id).catch(() => {})
+  ));
+
+  const res = await reiniciarJuego(store, E, C, "admin");
+  if (!res) { aviso("Hacen falta al menos " + MIN_GENTE + " invitados."); return; }
+  aviso("Partida nueva. Los puntos quedaron como estaban.");
 }
 
 async function nuevaPartida() {
