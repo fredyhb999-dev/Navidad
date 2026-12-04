@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071e18">
+<meta name="robots" content="noindex">
+<title>Misión Secreta · Pantalla de la sala</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,600;1,9..144,700&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/estilos.css">
+</head>
+<body class="tv">
+<div class="snow" aria-hidden="true"></div>
+
+<div class="tv">
+  <div class="papel" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+
+  <div class="tv-top">
+    <div class="marca">
+      <span class="brand-mark" aria-hidden="true">★</span>
+      <div>
+        <b>Misión Secreta</b>
+        <small id="tvSub">Nochebuena · expediente confidencial</small>
+      </div>
+    </div>
+    <div id="tvEstado" class="pill search">En espera</div>
+  </div>
+
+  <div id="tvApp" style="flex:1;display:flex;min-height:0"></div>
+</div>
+
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="assets/datos.js"></script>
+<script src="assets/nucleo.js"></script>
+<script src="assets/juego.js"></script>
+<script src="assets/tele.js"></script>
+</body>
+</html>

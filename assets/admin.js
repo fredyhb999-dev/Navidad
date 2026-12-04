@@ -1,0 +1,875 @@
+/* ============================================================
+   Panel del organizador
+   ============================================================ */
+
+let store = null;
+let E = null;
+let C = CONTENIDO;
+let GENTE = {};
+let MISIONES = {};
+let EVENTOS = {};
+let autorizado = false;
+let pestana = "juego";
+let ultimoHtml = "";
+let ultimoAviso = null;
+let ordenarTimer = null;
+
+const app = () => document.getElementById("app");
+
+/* ---------- direcciones ---------- */
+
+function urlBase() {
+  const limpio = location.href.split(/[?#]/)[0];
+  return limpio.replace(/[^/]*$/, "");
+}
+function urlInvitado() { return urlBase() + "index.html"; }
+function urlTele() { return urlBase() + "tele.html"; }
+
+/* ---------- arranque ---------- */
+
+async function iniciar() {
+  store = await abrirStore();
+  if (!store || store.error) {
+    pintarErrorBase({ ocultarCarga() {} }, store && store.detalle);
+    return;
+  }
+
+  autorizado = localStorage.getItem("nv_org") === "1";
+
+  store.estado((est) => {
+    if (!est) {
+      store.setEstado({
+        titulo: "Nochebuena 2026",
+        fase: "lobby", ronda: 0, minutos: 10,
+        gente: [], alexa: null, guion: null
+      }).catch(() => {});
+      return;
+    }
+    E = est;
+    pintar();
+  });
+  store.contenido((doc) => { if (doc && doc.listas) C = doc.listas; pintar(); });
+  store.gente((todos) => { GENTE = todos || {}; pintar(); });
+  store.misiones((todas) => { MISIONES = todas || {}; pintar(); });
+  store.eventos((todos) => {
+    EVENTOS = todos || {};
+    if (pestana === "registro") pintar();
+  });
+
+  ordenarTimer = setInterval(() => {
+    if (E && E.fase === "jugando" && Date.now() >= (E.finRonda || 0)) {
+      avanzarSiToca(store, E, "admin");
+    }
+    if (E && E.avisoTarde) acomodarTarde();
+  }, 3000);
+
+  setInterval(actualizarReloj, 1000);
+  setTimeout(() => { if (!E) pintar(); }, 2000);
+}
+
+/* ---------- pintura ---------- */
+
+function pintar() {
+  if (!store) return;
+  if (autorizado && !E) return;
+  if (autorizado && document.activeElement &&
+      /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) &&
+      app().contains(document.activeElement)) {
+    return;
+  }
+
+  const html = autorizado ? panel() : pantallaClave();
+  if (html !== ultimoHtml) {
+    app().innerHTML = html;
+    ultimoHtml = html;
+    enlazar();
+  }
+  actualizarReloj();
+}
+
+function pantallaClave() {
+  return `
+    <article class="letter" style="margin:20px auto">
+      <div class="exp"><span>Acceso restringido</span><span class="stamp">Confidencial</span></div>
+      <div class="to">
+        <div class="kicker">Panel del organizador</div>
+        <h1>Solo el jefe</h1>
+        <p>Esta pantalla muestra el guion completo y los secretos de la partida.</p>
+      </div>
+      <div class="campo" style="margin-top:14px">
+        <label for="claveOrg">Clave</label>
+        <input id="claveOrg" type="password" autocomplete="current-password" placeholder="Clave del organizador">
+      </div>
+      <button class="seal" id="entrarOrg" type="button">Entrar al panel</button>
+      <p class="micro">La clave está guardada en el código de la página. Si no la recuerdas, búscala en el archivo del proyecto.</p>
+    </article>`;
+}
+
+function panel() {
+  return `
+    ${cabecera()}
+    <div class="tabs" role="tablist">
+      ${[["juego", "Juego"], ["gente", "Invitados"], ["contenido", "Contenido"], ["registro", "Registro"]]
+        .map(([k, t]) => `<button data-tab="${k}" class="${pestana === k ? "on" : ""}" role="tab" aria-selected="${pestana === k}">${t}</button>`).join("")}
+    </div>
+    ${pestana === "juego" ? vistaJuego()
+      : pestana === "gente" ? vistaGente()
+      : pestana === "contenido" ? vistaContenido()
+      : vistaRegistro()}`;
+}
+
+function cabecera() {
+  const fase = !E.fase || E.fase === "lobby" ? "Sin empezar"
+    : E.fase === "jugando" ? "En juego"
+    : E.fase === "pausa" ? "En pausa" : "Terminado";
+  const conectados = Object.values(GENTE).filter(d => Date.now() - (d.visto || 0) < 120000).length;
+  const n = (E.gente || []).length;
+  return `
+    <div class="admin-head">
+      <div>
+        <h1>${esc(E.titulo || "Nochebuena 2026")}</h1>
+        <p>${fase} · ${E.fase === "jugando" || E.fase === "pausa" ? `ronda ${E.ronda} de ${totalRondas()} · ` : ""}${n} invitados · ${conectados} conectados</p>
+      </div>
+      <div class="admin-clock">
+        <b id="relojAdmin">${fmtReloj(restanteRonda(E))}</b>
+        <span>${E.fase === "jugando" ? "Corriendo" : E.fase === "pausa" ? "En pausa" : "Reloj"}</span>
+      </div>
+    </div>`;
+}
+
+function totalRondas() {
+  return E && E.guion ? E.guion.rondas.length : (E && E.rondas) || 0;
+}
+
+/* ---------- pestaña Juego ---------- */
+
+function vistaJuego() {
+  if (!E.fase || E.fase === "lobby") return vistaLobby();
+  if (E.fase === "final") return vistaFinal();
+  return vistaMarcha();
+}
+
+function vistaLobby() {
+  const n = (E.gente || []).length;
+  const falta = faltantes(C, n);
+  return `
+    <div class="grid">
+      <section class="panel wide">
+        <h2>Preparar la partida <span>Paso 1</span></h2>
+        <p class="lead">Anota a todos, revisa el contenido y arranca. Las rondas avanzan solas.</p>
+        <div class="fila">
+          <div class="campo" style="max-width:220px">
+            <label for="minutos">Minutos por ronda</label>
+            <select id="minutos">
+              ${[5, 8, 10, 12, 15, 20].map(m => `<option value="${m}" ${(E.minutos || 10) === m ? "selected" : ""}>${m} minutos</option>`).join("")}
+            </select>
+          </div>
+          <div class="campo" style="max-width:260px">
+            <label for="titulo">Título de la noche</label>
+            <input id="titulo" value="${esc(E.titulo || "Nochebuena 2026")}" maxlength="40">
+          </div>
+          <button class="btn gold" id="empezar" ${n < MIN_GENTE ? "disabled" : ""}>Empezar la partida</button>
+        </div>
+        <p class="micro">${n < MIN_GENTE
+          ? `Faltan invitados: se juega con ${MIN_GENTE} como mínimo.`
+          : `${n} invitados · ${2 * n} rondas · ${n} búsquedas y ${n} retos.`}</p>
+        ${falta.length
+          ? `<div class="warnbox" style="margin-top:10px">Antes de empezar, agrega contenido: ${falta.map(f => `${f.falta} ${f.nombre.toLowerCase()}`).join(", ")}.</div>`
+          : `<p class="micro" style="color:#7ee0b4">Contenido suficiente${n ? " para " + n + " invitados" : ""}.</p>`}
+      </section>
+
+      ${panelInvitados()}
+      ${panelQR()}
+      ${panelContenidoResumen()}
+      ${panelTele()}
+    </div>`;
+}
+
+function vistaMarcha() {
+  const r = rondaDe(E, E.ronda);
+  return `
+    <div class="controls">
+      <button class="btn ${E.fase === "pausa" ? "gold" : ""}" id="pausar">
+        ${E.fase === "pausa" ? "Reanudar" : "Pausar"}
+      </button>
+      <button class="btn" id="anterior" ${E.ronda <= 1 ? "disabled" : ""}>← Ronda anterior</button>
+      <button class="btn" id="siguiente">Siguiente ronda →</button>
+      <button class="btn" id="mas2">+2 min</button>
+      <button class="btn" id="mas5">+5 min</button>
+      <button class="btn" id="campana">🔔 Tocar campana</button>
+      <button class="btn danger" id="terminar">Terminar</button>
+    </div>
+
+    <div class="grid">
+      <section class="panel wide">
+        <h2>Ronda ${E.ronda} de ${totalRondas()} <span>${etiquetaLarga(r)}</span></h2>
+        <p class="lead">${descripcionRonda(r)}</p>
+        <div class="fila" style="margin-top:6px">
+          <div class="campo" style="max-width:220px">
+            <label for="minutos">Minutos por ronda (siguientes)</label>
+            <select id="minutos">
+              ${[5, 8, 10, 12, 15, 20].map(m => `<option value="${m}" ${(E.minutos || 10) === m ? "selected" : ""}>${m} minutos</option>`).join("")}
+            </select>
+          </div>
+          <button class="btn" id="guardarMinutos">Guardar</button>
+          <a class="btn line" href="${urlTele()}" target="_blank" rel="noopener">Abrir pantalla de tele</a>
+        </div>
+      </section>
+
+      ${panelGentePuntos()}
+      ${panelMisiones()}
+      ${panelCastigos()}
+      ${panelAlexa()}
+      ${panelQR()}
+      ${panelGuion()}
+    </div>`;
+}
+
+function vistaFinal() {
+  const filas = tablaPuntos(GENTE);
+  return `
+    <div class="grid">
+      <section class="panel wide">
+        <h2>Fin de la partida <span>Resultados</span></h2>
+        <table class="tabla">
+          <thead><tr><th>#</th><th>Invitado</th><th>Búsquedas</th><th>Misiones</th><th>Atrapó</th><th>Total</th></tr></thead>
+          <tbody>${filas.map((f, i) => {
+            const d = desglosePuntos(GENTE[claveGente(f.nombre)]);
+            return `<tr><td>${i + 1}</td><td>${esc(f.nombre)}</td><td>${d.busqueda}</td><td>${d.mision}</td><td>${d.atrapado}</td><td><b>${f.puntos}</b></td></tr>`;
+          }).join("")}</tbody>
+        </table>
+        <div class="controls" style="margin-top:14px">
+          <button class="btn gold" id="nuevaPartida">Nueva partida (borra puntos)</button>
+          <button class="btn danger" id="volverLobby">Volver al inicio sin borrar</button>
+        </div>
+      </section>
+      ${panelQR()}
+      ${panelTele()}
+    </div>`;
+}
+
+/* ---------- paneles ---------- */
+
+function panelInvitados() {
+  const nombres = E.gente || [];
+  const enJuego = E.fase === "jugando" || E.fase === "pausa";
+  return `
+    <section class="panel">
+      <h2>Invitados <span>${nombres.length} de ${MAX_GENTE}</span></h2>
+      <p class="lead">Agrega los nombres tal como los conocen. Cada quien elige el suyo en su teléfono.</p>
+      ${nombres.length < MAX_GENTE ? `
+      <form class="fila" id="formGente">
+        <div class="campo" style="flex:1">
+          <label for="nuevoNombre">Agregar invitado</label>
+          <input id="nuevoNombre" maxlength="18" placeholder="Nombre" autocomplete="off">
+        </div>
+        <button class="btn gold" type="submit">Agregar</button>
+      </form>` : `<p class="micro">Llegaste al máximo de ${MAX_GENTE}.</p>`}
+      <ul class="roster" style="margin-top:12px">
+        ${nombres.map(n => {
+          const d = GENTE[claveGente(n)] || {};
+          const dentro = Date.now() - (d.visto || 0) < 120000;
+          return `<li class="${dentro ? "in" : ""}">
+            <span class="dot"></span>
+            <span class="nm">${esc(n)}${d.tarde ? " · tarde" : ""}</span>
+            <span class="tag">${dentro ? "Conectado" : d.entro ? "Sin abrir" : "Sin entrar"}</span>
+            ${!enJuego ? `<button class="btn small line" data-quitar="${esc(n)}" title="Quitar">✕</button>` : ""}
+          </li>`;
+        }).join("") || `<li><span class="tag">Todavía no hay invitados.</span></li>`}
+      </ul>
+      ${enJuego ? `<p class="micro">Si agregas a alguien ahora, entra tarde: espera la ronda actual y recibe una búsqueda al final.</p>` : ""}
+    </section>`;
+}
+
+function panelGentePuntos() {
+  const filas = tablaPuntos(GENTE);
+  return `
+    <section class="panel">
+      <h2>Puntos <span>${filas.length} jugando</span></h2>
+      ${filas.length ? `<table class="tabla">
+        <thead><tr><th>Invitado</th><th>Total</th></tr></thead>
+        <tbody>${filas.map(f => {
+          const d = GENTE[claveGente(f.nombre)] || {};
+          const dentro = Date.now() - (d.visto || 0) < 120000;
+          return `<tr><td>${dentro ? "● " : ""}${esc(f.nombre)}</td><td><b>${f.puntos}</b></td></tr>`;
+        }).join("")}</tbody>
+      </table>` : `<p class="micro">Todavía nadie se ha registrado.</p>`}
+    </section>`;
+}
+
+function panelMisiones() {
+  const activas = Object.values(MISIONES).filter(m => m.estado === "activa");
+  return `
+    <section class="panel">
+      <h2>Misiones activas <span>${activas.length}</span></h2>
+      ${activas.length ? activas.map(m => `
+        <div class="mision-item">
+          <div class="quien"><b>${esc(m.a)}</b> + <b>${esc(m.b)}</b> → víctima <b>${esc(m.victima || "sin asignar")}</b></div>
+          <strong>${esc((C.misiones[m.mision] || ["Misión"])[0])}</strong>
+          <div class="controls" style="margin:8px 0 0">
+            <button class="btn small" data-mision-ok="${m.id}">Cumplida</button>
+            <button class="btn small line" data-mision-mal="${m.id}">Atrapada</button>
+          </div>
+        </div>`).join("")
+      : `<p class="micro">No hay misiones abiertas. Se crean solas cuando alguien encuentra a su amigo.</p>`}
+    </section>`;
+}
+
+function panelCastigos() {
+  return `
+    <section class="panel">
+      <h2>Castigos <span>Al azar o a dedo</span></h2>
+      <p class="lead">Se avisan en la carta del invitado, sin restar puntos.</p>
+      ${E.ultimoCastigo ? `<div class="castigo"><em>${esc(E.ultimoCastigo.texto)}</em><b>${esc(E.ultimoCastigo.quien)}</b></div>` : ""}
+      <button class="btn" id="castigoAzar" style="margin-top:8px">🎲 Sortear castigo</button>
+      <div class="fila" style="margin-top:8px">
+        <div class="campo" style="flex:1">
+          <label for="castigoQuien">Aplicar a</label>
+          <select id="castigoQuien">${(E.gente || []).map(n => `<option>${esc(n)}</option>`).join("")}</select>
+        </div>
+        <button class="btn gold" id="castigoEspecial">Castigo especial</button>
+      </div>
+    </section>`;
+}
+
+function panelAlexa() {
+  return `
+    <section class="panel">
+      <h2>Campana <span>Alexa</span></h2>
+      <div class="alexa">
+        <span class="led${E.alexa ? "" : " off"}"></span>
+        <div>
+          <b>${E.alexa ? "Rutina enlazada" : "Sin enlazar"}</b>
+          <small>${E.alexa ? "Suena una sola vez por ronda, la toque quien la toque." : "Pega el link de la rutina de Virtual Smart Home."}</small>
+        </div>
+      </div>
+      <div class="campo">
+        <label for="alexaUrl">Link de la rutina</label>
+        <input id="alexaUrl" value="${esc(E.alexa || "")}" placeholder="https://…" inputmode="url">
+      </div>
+      <div class="controls" style="margin-top:10px">
+        <button class="btn" id="guardarAlexa">Guardar link</button>
+        <button class="btn line" id="probarAlexa" ${E.alexa ? "" : "disabled"}>Probar ahora</button>
+      </div>
+      <p class="micro">La tele y este panel se turnan para tocarla: nunca suena dos veces.</p>
+    </section>`;
+}
+
+function panelQR() {
+  const url = urlInvitado();
+  const svg = qrSvg(url);
+  return `
+    <section class="panel">
+      <h2>Código QR <span>Uno para todos</span></h2>
+      <div class="qrwrap">
+        ${svg ? `<div class="qr" style="width:130px;height:130px">${svg}</div>` : ""}
+        <div class="qrtext">
+          <b>Escanéalo una vez</b>
+          Cada invitado elige su nombre y el teléfono lo recuerda.
+          <div class="qrurl">${esc(url)}</div>
+        </div>
+      </div>
+    </section>`;
+}
+
+function panelTele() {
+  return `
+    <section class="panel">
+      <h2>Pantalla de tele <span>HDMI</span></h2>
+      <p class="lead">Ábrela en la computadora conectada a la tele. Muestra el QR, la ronda, el reloj y el marcador; nunca los secretos.</p>
+      <a class="btn gold" href="${urlTele()}" target="_blank" rel="noopener">Abrir pantalla de tele</a>
+      <div class="qrurl" style="margin-top:10px">${esc(urlTele())}</div>
+    </section>`;
+}
+
+function panelContenidoResumen() {
+  const n = (E.gente || []).length || MIN_GENTE;
+  const falta = faltantes(C, n);
+  return `
+    <section class="panel">
+      <h2>Contenido <span>${n} invitados</span></h2>
+      ${falta.length
+        ? `<div class="warnbox">Faltan: ${falta.map(f => `<b>${f.falta} ${f.nombre.toLowerCase()}</b>`).join(", ")}.</div>`
+        : `<p class="micro" style="color:#7ee0b4">Todo alcanza para ${n} invitados.</p>`}
+      <div class="counts" style="margin-top:10px">
+        ${Object.keys(NECESITA).map(k => {
+          const pide = NECESITA[k](n);
+          const hay = (C[k] || []).length;
+          return `<div><span class="k">${NOMBRES_CONTENIDO[k]}</span><b class="${hay < pide ? "low" : ""}">${hay} <em>de ${pide}</em></b></div>`;
+        }).join("")}
+      </div>
+      <button class="btn line" data-tab="contenido" style="margin-top:10px">Editar contenido</button>
+    </section>`;
+}
+
+function panelGuion() {
+  const rondas = (E.guion && E.guion.rondas) || [];
+  return `
+    <section class="panel wide">
+      <h2>Guion completo <span>${rondas.length} rondas</span></h2>
+      <p class="lead">Solo lo ve el organizador. La fila dorada es la ronda que corre.</p>
+      <div class="tablewrap">
+        <table class="script">
+          <thead><tr><th>#</th><th>Tipo</th><th>Quién</th><th>Asignación</th></tr></thead>
+          <tbody>${rondas.map(r => `<tr class="${r.n === E.ronda ? "now" : ""}">
+            <td><b>${r.n}</b></td>
+            <td><span class="pill ${r.tipo === "busqueda" ? "search" : r.tipo === "personal" ? "person" : "group"}">${r.tipo === "busqueda" ? "Búsqueda" : r.tipo === "personal" ? "Personal" : "Grupo"}</span></td>
+            <td class="name">${esc(r.tipo === "busqueda" ? r.busca : r.tipo === "personal" ? "Todos" : "Todos")}</td>
+            <td>${textoAsignacion(r)}</td>
+          </tr>`).join("")}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
+function etiquetaLarga(r) {
+  if (!r) return "";
+  if (r.tipo === "busqueda") return "búsqueda · " + (r.modo === "locura" ? "locura" : "pregunta");
+  if (r.tipo === "personal") return "retos personales";
+  return "reto de grupo";
+}
+
+function descripcionRonda(r) {
+  if (!r) return "Preparando la siguiente ronda.";
+  if (r.tipo === "busqueda") {
+    return `${r.busca} busca a ${r.amigo}. El resto solo responde con su seña.`;
+  }
+  if (r.tipo === "personal") {
+    return "Cada invitado tiene un reto distinto. Nadie más ve el de los demás.";
+  }
+  return (C.grupales[r.grupal] || "");
+}
+
+function textoAsignacion(r) {
+  if (r.tipo === "busqueda") return `Busca a <b>${esc(r.amigo)}</b> · ${r.modo === "locura" ? "locura" : "pregunta"}${r.tardia ? " · tarde" : ""}`;
+  if (r.tipo === "personal") return "Reto personal distinto";
+  return esc((C.grupales[r.grupal] || "").slice(0, 46)) + "…";
+}
+
+/* ---------- pestaña Invitados ---------- */
+
+function vistaGente() {
+  return `<div class="grid">${panelInvitados()}${panelGentePuntos()}</div>`;
+}
+
+/* ---------- pestaña Contenido ---------- */
+
+function vistaContenido() {
+  const n = (E.gente || []).length || MIN_GENTE;
+  return `
+    <section class="panel wide">
+      <h2>Contenido de la fiesta <span>${n} invitados</span></h2>
+      <p class="lead">Una actividad por línea. Se guarda en la base y todos los teléfonos la leen al instante.</p>
+      ${faltantes(C, n).length
+        ? `<div class="warnbox">Faltan: ${faltantes(C, n).map(f => `<b>${f.falta} ${f.nombre.toLowerCase()}</b>`).join(", ")}.</div>`
+        : `<p class="micro" style="color:#7ee0b4">Contenido suficiente${n ? " para " + n + " invitados" : ""}.</p>`}
+    </section>
+    ${Object.keys(NECESITA).map(k => editorContenido(k, n)).join("")}`;
+}
+
+function editorContenido(clave, n) {
+  const lista = C[clave] || [];
+  const pide = NECESITA[clave](n);
+  const texto = clave === "preguntas"
+    ? lista.map(p => p[0] + " || " + p[1]).join("\n")
+    : lista.join("\n");
+  return `
+    <section class="panel editor">
+      <header>
+        <b>${NOMBRES_CONTENIDO[clave]}</b>
+        <span class="cuenta ${lista.length >= pide ? "ok" : "falta"}">${lista.length} de ${pide}</span>
+      </header>
+      <div class="campo">
+        <textarea id="ed-${clave}" spellcheck="true" data-clave="${clave}">${esc(texto)}</textarea>
+        <p class="pista">${clave === "preguntas"
+          ? "Formato: pregunta || frase que mete el amigo secreto."
+          : "Una por línea. Los vacíos se ignoran."}</p>
+      </div>
+      <button class="btn gold" data-guardar="${clave}" style="margin-top:8px">Guardar</button>
+    </section>`;
+}
+
+/* ---------- pestaña Registro ---------- */
+
+function vistaRegistro() {
+  const eventos = Object.values(EVENTOS).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 60);
+  return `
+    <div class="grid">
+      <section class="panel wide">
+        <h2>Registro de la partida <span>${eventos.length}</span></h2>
+        <p class="lead">Cada punto reclamado queda aquí, con la hora y la ronda.</p>
+        ${eventos.length ? eventos.map(e => `
+          <div class="evento">
+            <time>${new Date(e.at || Date.now()).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}</time>
+            <div><b>${esc(e.quien || "—")}</b> · ${textoEvento(e)} <span style="color:rgba(246,236,217,.4)">ronda ${e.ronda || "—"}</span></div>
+          </div>`).join("") : `<p class="micro">Sin movimientos todavía.</p>`}
+      </section>
+      ${panelCastigos()}
+      ${panelAlexa()}
+      <section class="panel">
+        <h2>Auditoría <span>Por persona</span></h2>
+        <table class="tabla">
+          <thead><tr><th>Invitado</th><th>Puntos</th><th>Última señal</th></tr></thead>
+          <tbody>${tablaPuntos(GENTE).map(f => {
+            const d = GENTE[claveGente(f.nombre)] || {};
+            return `<tr><td>${esc(f.nombre)}</td><td>${f.puntos}</td><td>${d.visto ? new Date(d.visto).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) : "—"}</td></tr>`;
+          }).join("")}</tbody>
+        </table>
+      </section>
+    </div>`;
+}
+
+function textoEvento(e) {
+  const t = {
+    busqueda: "encontró a su amigo secreto",
+    reto: "cumplió su reto personal",
+    grupal: "cumplió el reto de grupo",
+    mision: "cerró una misión en pareja",
+    atrapado: "atrapó a una pareja",
+    castigo: "recibió un castigo"
+  }[e.tipo] || e.tipo;
+  return esc(t) + (e.detalle ? ` · ${esc(e.detalle)}` : "") + (e.puntos ? ` · +${e.puntos}` : "");
+}
+
+function qrSvg(texto) {
+  try {
+    if (typeof qrcode !== "function") return "";
+    const q = qrcode(0, "M");
+    q.addData(texto);
+    q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  } catch (e) {
+    return "";
+  }
+}
+
+/* ---------- reloj ---------- */
+
+function actualizarReloj() {
+  const el = document.getElementById("relojAdmin");
+  if (!el || !E) return;
+  el.textContent = fmtReloj(restanteRonda(E));
+}
+
+/* ---------- enlaces ---------- */
+
+function enlazar() {
+  $$("#app [data-tab]").forEach(b => b.addEventListener("click", () => {
+    pestana = b.dataset.tab;
+    ultimoHtml = "";
+    pintar();
+  }));
+
+  const entrar = document.getElementById("entrarOrg");
+  if (entrar) entrar.addEventListener("click", () => {
+    const v = (document.getElementById("claveOrg").value || "").trim();
+    if (v !== CLAVE_ORG) { aviso("Esa no es la clave."); return; }
+    localStorage.setItem("nv_org", "1");
+    autorizado = true;
+    ultimoHtml = "";
+    pintar();
+  });
+
+  const form = document.getElementById("formGente");
+  if (form) form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    agregarNombre(document.getElementById("nuevoNombre").value);
+  });
+
+  $$("[data-quitar]").forEach(b => b.addEventListener("click", () => quitarNombre(b.dataset.quitar)));
+
+  const empezar = document.getElementById("empezar");
+  if (empezar) empezar.addEventListener("click", comenzar);
+
+  const pausar = document.getElementById("pausar");
+  if (pausar) pausar.addEventListener("click", alternarPausa);
+
+  const ant = document.getElementById("anterior");
+  if (ant) ant.addEventListener("click", retroceder);
+
+  const sig = document.getElementById("siguiente");
+  if (sig) sig.addEventListener("click", adelantar);
+
+  const m2 = document.getElementById("mas2");
+  if (m2) m2.addEventListener("click", () => sumarMinutos(2));
+
+  const m5 = document.getElementById("mas5");
+  if (m5) m5.addEventListener("click", () => sumarMinutos(5));
+
+  const campana = document.getElementById("campana");
+  if (campana) campana.addEventListener("click", () => {
+    sonarAlexa(E.alexa);
+    aviso(E.alexa ? "Campana enviada." : "Falta el link de Alexa.");
+  });
+
+  const terminar = document.getElementById("terminar");
+  if (terminar) terminar.addEventListener("click", terminarJuego);
+
+  const guardarMin = document.getElementById("guardarMinutos");
+  if (guardarMin) guardarMin.addEventListener("click", async () => {
+    const min = Number(document.getElementById("minutos").value) || 10;
+    await store.setEstado({ minutos: min });
+    aviso("Las próximas rondas durarán " + min + " minutos.");
+  });
+
+  const nueva = document.getElementById("nuevaPartida");
+  if (nueva) nueva.addEventListener("click", nuevaPartida);
+
+  const volver = document.getElementById("volverLobby");
+  if (volver) volver.addEventListener("click", () => {
+    if (!confirm("¿Volver al inicio? Se conservan los puntos.")) return;
+    store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null });
+  });
+
+  const azar = document.getElementById("castigoAzar");
+  if (azar) azar.addEventListener("click", () => {
+    const gente = Object.values(GENTE);
+    if (!gente.length) { aviso("Todavía no hay invitados registrados."); return; }
+    const quien = elegir(gente).nombre;
+    aplicarCastigo(quien, elegir(C.castigos));
+  });
+
+  const especial = document.getElementById("castigoEspecial");
+  if (especial) especial.addEventListener("click", () => {
+    const quien = document.getElementById("castigoQuien").value;
+    if (!quien) { aviso("Elige a quién."); return; }
+    aplicarCastigo(quien, elegir(C.castigos));
+  });
+
+  const guardarAlexa = document.getElementById("guardarAlexa");
+  if (guardarAlexa) guardarAlexa.addEventListener("click", async () => {
+    const url = (document.getElementById("alexaUrl").value || "").trim();
+    if (url && !/^https?:\/\//i.test(url)) { aviso("El link debe empezar con https://"); return; }
+    await store.setEstado({ alexa: url || null });
+    aviso(url ? "Link guardado." : "Link borrado.");
+  });
+
+  const probar = document.getElementById("probarAlexa");
+  if (probar) probar.addEventListener("click", () => {
+    sonarAlexa(E.alexa);
+    aviso("Prueba enviada.");
+  });
+
+  $$("[data-guardar]").forEach(b => b.addEventListener("click", () => guardarContenido(b.dataset.guardar)));
+
+  $$("[data-mision-ok]").forEach(b => b.addEventListener("click", () => cerrarMisionAdmin(b.dataset.misionOk, "lograda")));
+  $$("[data-mision-mal]").forEach(b => b.addEventListener("click", () => cerrarMisionAdmin(b.dataset.misionMal, "atrapada")));
+}
+
+/* ---------- invitados ---------- */
+
+async function agregarNombre(crudo) {
+  const nombre = String(crudo || "").trim().replace(/\s+/g, " ");
+  if (!nombre) return;
+  if (nombre.length > 18) { aviso("Máximo 18 letras por nombre."); return; }
+  const nombres = E.gente || [];
+  if (nombres.some(n => norm(n) === norm(nombre))) { aviso("Ese nombre ya está anotado."); return; }
+  if (nombres.length >= MAX_GENTE) { aviso(`Máximo ${MAX_GENTE} invitados.`); return; }
+  await store.setEstado({ gente: [...nombres, nombre] });
+  aviso(nombre + " agregado.");
+}
+
+async function quitarNombre(nombre) {
+  if (!confirm(`¿Quitar a ${nombre} de la lista?`)) return;
+  const nombres = (E.gente || []).filter(n => n !== nombre);
+  await store.setEstado({ gente: nombres });
+  await store.borrarDoc(COL.gente, claveGente(nombre));
+  aviso(nombre + " quedó fuera.");
+}
+
+async function acomodarTarde() {
+  if (!E || !E.avisoTarde) return;
+  const avisoTarde = E.avisoTarde;
+  const nombre = avisoTarde.nombre;
+  if (ultimoAviso === nombre + avisoTarde.at) return;
+
+  const res = await store.txEstado((est) => {
+    if (!est.avisoTarde || est.avisoTarde.nombre !== nombre) return null;
+    const guion = est.guion;
+    if (!guion) return { avisoTarde: null };
+    if (guion.rondas.some(r => r.busca === nombre)) return { avisoTarde: null };
+    const rondas = guion.rondas.concat([rondaTardia(guion.rondas.length + 1, nombre, est.gente, C)]);
+    const desde = est.ronda + 1;
+    rondas.forEach((r) => {
+      if (r.tipo === "personal" && r.n >= desde && r.retos[nombre] === undefined) {
+        r.retos[nombre] = Math.floor(Math.random() * C.retos.length);
+      }
+    });
+    return { guion: { rondas, total: rondas.length }, avisoTarde: null };
+  });
+
+  if (res) {
+    ultimoAviso = nombre + avisoTarde.at;
+    aviso(nombre + " entra tarde: búsqueda al final.");
+  }
+}
+
+/* ---------- partida ---------- */
+
+async function comenzar() {
+  const nombres = E.gente || [];
+  if (nombres.length < MIN_GENTE) { aviso(`Hacen falta al menos ${MIN_GENTE} invitados.`); return; }
+  const vacio = contenidoCompleto(C);
+  if (!vacio.ok) { aviso("Falta contenido: " + vacio.vacios.join(", ") + "."); return; }
+  const falta = faltantes(C, nombres.length);
+  if (falta.length && !confirm(`El contenido no alcanza para ${nombres.length} invitados. ¿Empezar igual?`)) return;
+
+  const minutos = Number((document.getElementById("minutos") || {}).value) || E.minutos || 10;
+  const titulo = ((document.getElementById("titulo") || {}).value || E.titulo || "Nochebuena 2026").trim();
+  const semilla = semillaNueva();
+  const guion = construirGuion(nombres, semilla, C);
+  const ahora = Date.now();
+
+  await Promise.all(Object.values(GENTE).map(d =>
+    store.setDoc(COL.gente, claveGente(d.nombre), {
+      puntos: {}, hechos: {}, intentos: {}, castigos: [], mision: null
+    }).catch(() => {})
+  ));
+
+  await store.setEstado({
+    titulo, fase: "jugando", ronda: 1, rondas: guion.total, minutos,
+    inicio: ahora, finRonda: ahora + minutos * 60000,
+    guion, gente: nombres, semilla, partida: ahora,
+    campana: null, avisoTarde: null, ultimoCastigo: null, alexa: E.alexa || null
+  });
+
+  if (await reclamarCampana(store, 1, "admin")) sonarAlexa(E.alexa);
+  aviso("¡Empieza la partida!");
+}
+
+async function alternarPausa() {
+  await store.txEstado((est) => {
+    if (est.fase === "jugando") {
+      return { fase: "pausa", restantePausa: Math.max(0, (est.finRonda || 0) - Date.now()) };
+    }
+    if (est.fase === "pausa") {
+      return { fase: "jugando", finRonda: Date.now() + (est.restantePausa || 0), restantePausa: null };
+    }
+    return null;
+  });
+}
+
+async function retroceder() {
+  if (E.ronda <= 1) return;
+  await store.txEstado((est) => ({
+    ronda: est.ronda - 1,
+    fase: "jugando",
+    restantePausa: null,
+    finRonda: Date.now() + (est.minutos || 10) * 60000
+  }));
+}
+
+async function adelantar() {
+  let nueva = 0;
+  let alexa = null;
+  await store.txEstado((est) => {
+    if (est.fase !== "jugando" && est.fase !== "pausa") return null;
+    const total = est.guion ? est.guion.rondas.length : est.rondas;
+    if (est.ronda >= total) return { fase: "final", finRonda: 0 };
+    nueva = est.ronda + 1;
+    alexa = est.alexa;
+    return {
+      ronda: nueva, fase: "jugando", restantePausa: null,
+      finRonda: Date.now() + (est.minutos || 10) * 60000
+    };
+  });
+  if (nueva) {
+    if (await reclamarCampana(store, nueva, "admin")) sonarAlexa(alexa);
+    aviso("Ronda " + nueva + ".");
+  }
+}
+
+async function sumarMinutos(m) {
+  await store.txEstado((est) => {
+    if (est.fase === "pausa") return { restantePausa: (est.restantePausa || 0) + m * 60000 };
+    if (est.fase === "jugando") return { finRonda: Math.max(Date.now(), est.finRonda || 0) + m * 60000 };
+    return null;
+  });
+  aviso(m + " minutos más.");
+}
+
+async function terminarJuego() {
+  if (!confirm("¿Terminar la partida y mostrar la tabla final?")) return;
+  await store.setEstado({ fase: "final", finRonda: 0 });
+}
+
+async function nuevaPartida() {
+  if (!confirm("Esto borra los puntos y vuelve al inicio. ¿Seguir?")) return;
+  await Promise.all(Object.values(GENTE).map(d =>
+    store.setDoc(COL.gente, claveGente(d.nombre), {
+      puntos: {}, hechos: {}, intentos: {}, castigos: [], tarde: false
+    }).catch(() => {})
+  ));
+  await store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, avisoTarde: null, ultimoCastigo: null });
+  pestana = "juego";
+  ultimoHtml = "";
+  aviso("Listo para una nueva partida.");
+}
+
+/* ---------- misiones ---------- */
+
+async function cerrarMisionAdmin(id, estado) {
+  const m = MISIONES[id];
+  if (!m || m.estado !== "activa") { aviso("Esa misión ya está cerrada."); return; }
+
+  const res = await store.txDoc(COL.misiones, id, (x) =>
+    x.estado === "activa" ? { estado, cerrada: Date.now() } : null
+  );
+  if (!res) { aviso("No se pudo cerrar."); return; }
+
+  if (estado === "lograda") {
+    for (const quien of [m.a, m.b]) {
+      await store.txDoc(COL.gente, claveGente(quien), (d) => {
+        const p = d.puntos || {};
+        return { nombre: quien, puntos: { ...p, mision: (p.mision || 0) + 1 } };
+      }).catch(() => {});
+    }
+    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida" });
+  } else if (m.victima) {
+    await store.txDoc(COL.gente, claveGente(m.victima), (d) => {
+      const p = d.puntos || {};
+      return { nombre: m.victima, puntos: { ...p, atrapado: (p.atrapado || 0) + 1 } };
+    }).catch(() => {});
+    store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b });
+  }
+  aviso("Misión cerrada.");
+}
+
+/* ---------- castigos ---------- */
+
+async function aplicarCastigo(quien, texto) {
+  if (!quien || !texto) return;
+  const res = await store.txDoc(COL.gente, claveGente(quien), (d) => {
+    const lista = d.castigos || [];
+    return { nombre: quien, castigos: lista.concat([{ texto, at: Date.now() }]) };
+  }).catch(() => null);
+
+  if (!res) { aviso("Primero debe abrir su carta esa persona."); return; }
+  await store.setEstado({ ultimoCastigo: { quien, texto, at: Date.now() } });
+  store.addEvento({ tipo: "castigo", quien, ronda: E.ronda || 0, puntos: 0, detalle: texto });
+  aviso("Castigo para " + quien + ".");
+}
+
+/* ---------- contenido ---------- */
+
+async function guardarContenido(clave) {
+  const campo = document.getElementById("ed-" + clave);
+  if (!campo) return;
+  const lineas = campo.value.split("\n").map(t => t.trim()).filter(Boolean);
+  let lista = lineas;
+
+  if (clave === "preguntas") {
+    lista = lineas
+      .map(l => l.split("||").map(x => x.trim()))
+      .filter(p => p.length === 2 && p[0] && p[1]);
+    const rotas = lineas.length - lista.length;
+    if (rotas > 0 && !confirm(`${rotas} preguntas no tienen el formato «pregunta || frase». Se van a descartar. ¿Guardar igual?`)) return;
+  }
+
+  C = { ...C, [clave]: lista };
+  await store.setDoc(COL.contenido, "principal", { listas: C });
+  aviso(NOMBRES_CONTENIDO[clave] + ": " + lista.length + " guardadas.");
+}
+
+iniciar();
+

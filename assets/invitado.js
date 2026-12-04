@@ -1,0 +1,628 @@
+/* ============================================================
+   Invitado · la carta personal
+   ============================================================ */
+
+let store = null;
+let E = null;
+let C = CONTENIDO;
+let GENTE = {};
+let MISIONES = {};
+let yo = null;
+let ultimoHtml = "";
+let ultimaRonda = null;
+let relojTimer = null;
+let vistoTimer = null;
+let autoTimer = null;
+
+const app = () => document.getElementById("app");
+
+/* ---------- lectura del estado ---------- */
+
+function miClave() { return claveGente(yo); }
+function miDoc() { return GENTE[miClave()] || {}; }
+function nombres() { return (E && E.gente) || []; }
+function totalRondas() {
+  return E && E.guion ? E.guion.rondas.length : (E && E.rondas) || 0;
+}
+function ronda() { return E ? rondaDe(E, E.ronda) : null; }
+function enJuego() { return E && (E.fase === "jugando" || E.fase === "pausa"); }
+
+function misionMia() {
+  return Object.values(MISIONES)
+    .filter(m => m && m.estado === "activa" && (m.a === yo || m.b === yo))
+    .sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+}
+
+function miPuntos() { return totalPuntos(miDoc()); }
+
+/* ---------- arranque ---------- */
+
+async function iniciar() {
+  store = await abrirStore();
+  if (!store || store.error) {
+    pintarErrorBase({ ocultarCarga() {} }, store && store.detalle);
+    return;
+  }
+
+  store.contenido((doc) => {
+    if (doc && doc.listas) C = doc.listas;
+    pintar();
+  });
+
+  store.gente((todos) => {
+    GENTE = todos || {};
+    pintar();
+  });
+
+  store.misiones((todas) => {
+    MISIONES = todas || {};
+    pintar();
+  });
+
+  store.estado((est) => {
+    E = est;
+    alCambiarRonda();
+    pintar();
+  });
+
+  yo = localStorage.getItem("nv_yo") || null;
+
+  relojTimer = setInterval(actualizarReloj, 1000);
+  autoTimer = setInterval(() => {
+    if (E && E.fase === "jugando" && Date.now() >= (E.finRonda || 0)) {
+      avanzarSiToca(store, E, yo || "invitado");
+    }
+  }, 4000);
+  vistoTimer = setInterval(marcarVisto, 45000);
+
+  setTimeout(() => {
+    if (E) return;
+    app().innerHTML = pantallaPreparando();
+  }, 2500);
+}
+
+function alCambiarRonda() {
+  if (!E) return;
+  if (ultimaRonda !== null && E.ronda > ultimaRonda && E.fase === "jugando") {
+    try { navigator.vibrate && navigator.vibrate([130, 70, 130]); } catch (e) {}
+    aviso("Ronda " + E.ronda + ". Tu carta ya cambió.");
+  }
+  if (ultimaRonda !== null && E.fase === "final" && E.ronda !== ultimaRonda) {
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+  }
+  ultimaRonda = E.ronda;
+}
+
+function marcarVisto() {
+  if (!store || !yo || !E || E.fase === "final") return;
+  store.setDoc(COL.gente, miClave(), { visto: Date.now() });
+}
+
+/* ---------- pintura ---------- */
+
+function pintar() {
+  if (!store || !E) return;
+  if (yo && !nombres().includes(yo)) yo = null;
+
+  let html;
+  if (!nombres().length) html = pantallaPreparando();
+  else if (!yo) html = pantallaEntrada();
+  else if (E.fase === "final") html = pantallaFinal();
+  else if (!enJuego()) html = pantallaEspera();
+  else html = pantallaCarta();
+
+  if (html !== ultimoHtml) {
+    app().innerHTML = html;
+    ultimoHtml = html;
+    enlazar();
+  }
+  actualizarReloj();
+}
+
+function pantallaPreparando() {
+  return `
+    <article class="letter">
+      <div class="exp"><span>Expediente <b>N.º 01</b></span><span class="stamp">Confidencial</span></div>
+      <div class="to">
+        <div class="kicker">Misión Secreta Navideña</div>
+        <h1>Un momento</h1>
+        <p>El organizador está preparando la lista de invitados.</p>
+      </div>
+      <div class="espera">
+        <div class="aro">★</div>
+        <p class="micro">En cuanto anote tu nombre, aparecerá aquí. No cierres esta página.</p>
+      </div>
+    </article>`;
+}
+
+function pantallaEntrada() {
+  const lista = nombres();
+  return `
+    <article class="letter">
+      <div class="exp"><span>Expediente <b>N.º 01</b></span><span class="stamp">Confidencial</span></div>
+      <div class="to">
+        <div class="kicker">Bienvenido a la Nochebuena</div>
+        <h1>¿Quién eres?</h1>
+        <p>Elige tu nombre una sola vez. Este teléfono lo recordará.</p>
+      </div>
+      <div class="nombres">
+        ${lista.map(n => `<button data-nombre="${esc(n)}">${esc(n)}</button>`).join("")}
+      </div>
+      <ul class="reglas">
+        <li>Tu carta es <b>personal</b>: nadie más ve lo que dice la tuya.</li>
+        <li>La tele avisa cuando cambia la ronda.</li>
+        <li>Si alguien te pregunta, tú respondes con tu seña y nada más.</li>
+      </ul>
+      <p class="micro">Si te equivocas de nombre, podrás cambiarlo desde tu carta.</p>
+    </article>`;
+}
+
+function pantallaEspera() {
+  const horas = E && E.inicio
+    ? new Date(E.inicio).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })
+    : null;
+  return `
+    <article class="letter">
+      ${cabeza("Todo listo. Espera la primera ronda.")}
+      <div class="espera">
+        <div class="aro">★</div>
+        <h2>Ya estás dentro</h2>
+        <p class="micro">${nombres().length} invitados anotados.
+        ${horas ? `Empieza a las <b>${horas}</b>.` : "Empieza en cuanto el organizador dé la señal."}</p>
+      </div>
+      <ul class="reglas">
+        <li>Cada ronda dura <b>${E && E.minutos ? E.minutos : 10} minutos</b>.</li>
+        <li>Cuando sea tu turno de buscar, tu carta te dirá a quién.</li>
+        <li>Deja esta página abierta: vibra cuando cambia la ronda.</li>
+      </ul>
+      <button class="seal ghost" id="cambiarYo" type="button">No soy ${esc(yo)}</button>
+    </article>`;
+}
+
+function pantallaCarta() {
+  const r = ronda();
+  const n = totalRondas();
+  if (!r) {
+    return `<article class="letter">${cabeza("Preparando la ronda…")}
+      <div class="espera"><div class="aro">★</div><p class="micro">En un momento aparece tu indicación.</p></div>
+    </article>`;
+  }
+
+  let cuerpo;
+  if (r.tipo === "busqueda") cuerpo = cuerpoBusqueda(r);
+  else if (r.tipo === "personal") cuerpo = cuerpoPersonal(r);
+  else cuerpo = cuerpoGrupal(r);
+
+  const pausa = E.fase === "pausa"
+    ? `<p class="castigo-aviso">La ronda está en pausa. El reloj se detuvo.</p>` : "";
+
+  return `
+    <article class="letter">
+      ${cabeza(subtituloRonda(r))}
+      ${pausa}
+      <div class="round-tag">Ronda ${E.ronda} de ${n} · ${etiquetaTipo(r)}</div>
+      <h2>${tituloRonda(r)}</h2>
+      ${cuerpo}
+      ${bloqueMision()}
+      ${bloqueCastigo()}
+      ${marcadorCorto()}
+      <button class="seal ghost" id="cambiarYo" type="button">No soy ${esc(yo)}</button>
+    </article>`;
+}
+
+/* ---------- cabecera ---------- */
+
+function cabeza(sub) {
+  return `
+    <div class="exp">
+      <span>Expediente <b>N.º ${String(E.ronda || 1).padStart(2, "0")}</b> · Ronda ${E.ronda || 1} de ${totalRondas() || "—"}</span>
+      <span class="stamp">Confidencial</span>
+    </div>
+    <div class="to">
+      <div class="kicker">Carta confidencial para</div>
+      <h1>${esc(yo)}</h1>
+      <p>${esc(sub)}</p>
+    </div>
+    <p class="center" style="margin:8px 0 0">
+      <span class="live${E.fase === "pausa" ? " paused" : ""}">${E.fase === "pausa" ? "En pausa" : "En juego"}</span>
+    </p>
+    <div class="clock"><b id="reloj">${fmtReloj(restanteRonda(E))}</b><span>restante</span></div>`;
+}
+
+function subtituloRonda(r) {
+  if (r.tipo === "busqueda") return r.busca === yo ? "Te toca buscar a tu amigo secreto." : "Alguien anda buscando a su amigo secreto.";
+  if (r.tipo === "personal") return "Tu reto personal de esta ronda.";
+  return "Reto para todo el grupo.";
+}
+
+function etiquetaTipo(r) {
+  return r.tipo === "busqueda" ? "búsqueda" : r.tipo === "personal" ? "reto personal" : "reto de grupo";
+}
+
+function tituloRonda(r) {
+  if (r.tipo === "personal") return "Tu reto de la ronda";
+  if (r.tipo === "grupal") return "Reto para todos";
+  return r.busca === yo ? "Encuentra a tu amigo secreto" : "La señal de esta ronda";
+}
+
+/* ---------- ronda de búsqueda ---------- */
+
+function cuerpoBusqueda(r) {
+  if (r.busca === yo) {
+    if (r.modo === "locura") {
+      const seña = r.respuestas && r.respuestas[r.amigo] !== undefined
+        ? C.respuestas[r.respuestas[r.amigo]] : "";
+      const ya = !!(miDoc().hechos || {})["r" + r.n + "_finde"];
+      return `
+        <div class="step"><div class="num">1</div><div><h3>Tu objetivo</h3>
+          <p>Busca a <b>${esc(r.amigo)}</b> sin que se dé cuenta de que lo estás buscando.</p></div></div>
+        <div class="step"><div class="num">2</div><div><h3>La locura</h3>
+          <p>Haz esto frente a todos, sin explicar nada:</p>
+          <p class="note" style="margin-top:8px">${esc(C.locuras[r.locura] || C.locuras[0])}</p>
+          <p class="micro">Tu amigo secreto te responderá con esta seña:</p>
+          <p class="note" style="margin-top:6px">${esc(seña)}</p>
+          <p class="micro">Los demás harán respuestas distintas.</p></div></div>
+        <div class="step"><div class="num">3</div><div><h3>Cuando te responda</h3>
+          <p>Toca <b>Lo encontré</b> y elige su nombre. La app sortea la misión y la víctima al instante.</p></div></div>
+        ${ya ? "" : selectorEncontrar()}`;
+    }
+    const frase = r.pregunta !== undefined && C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][1] : "";
+    const ya = !!(miDoc().hechos || {})["r" + r.n + "_finde"];
+    return `
+      <div class="step"><div class="num">1</div><div><h3>Tu pregunta</h3>
+        <p>Pregúntale al grupo:</p>
+        <p class="note" style="margin-top:8px">${esc(C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][0] : "")}</p></div></div>
+      <div class="step"><div class="num">2</div><div><h3>La señal</h3>
+        <p>Tu amigo secreto contestará con naturalidad, pero meterá esta frase:</p>
+        <p class="note" style="margin-top:8px">${esc(frase)}</p></div></div>
+      <div class="step"><div class="num">3</div><div><h3>Cuando la escuches</h3>
+        <p>Toca <b>Lo encontré</b> y elige su nombre.</p></div></div>
+      ${ya ? "" : selectorEncontrar()}`;
+  }
+
+  if (r.modo === "locura") {
+    const mia = r.respuestas ? r.respuestas[yo] : undefined;
+    return `
+      <div class="step"><div class="num">1</div><div><h3>Alguien hará esto</h3>
+        <p>${esc(C.locuras[r.locura] || C.locuras[0])}</p></div></div>
+      <div class="step"><div class="num">2</div><div><h3>Tu respuesta</h3>
+        ${mia !== undefined
+          ? `<p>Cuando lo veas, haz inmediatamente:</p><p class="note" style="margin-top:8px">${esc(C.respuestas[mia])}</p>`
+          : `<p>No tienes seña asignada esta ronda. Disfruta el espectáculo.</p>`}
+        <p class="micro">Sin explicar nada. Cada quien tiene una respuesta distinta.</p></div></div>`;
+  }
+
+  const frase = r.pregunta !== undefined && C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][1] : "";
+  const soyAmigo = r.amigo === yo;
+  return `
+    <div class="step"><div class="num">1</div><div><h3>La pregunta</h3>
+      <p>Alguien preguntará:</p>
+      <p class="note" style="margin-top:8px">${esc(C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][0] : "")}</p></div></div>
+    <div class="step"><div class="num">2</div><div><h3>Tu papel</h3>
+      ${soyAmigo
+        ? `<p>Contesta con naturalidad y mete esta frase:</p><p class="note" style="margin-top:8px">${esc(frase)}</p><p class="micro">Que suene como si nada.</p>`
+        : `<p>Contesta con naturalidad. No tienes que hacer nada más.</p>`}
+    </div></div>`;
+}
+
+function selectorEncontrar() {
+  const intento = (miDoc().intentos || {})["r" + E.ronda];
+  const otros = nombres().filter(n => n !== yo).sort();
+  const usados = (miDoc().hechos || {})["r" + E.ronda + "_finde"];
+  if (usados) return "";
+  return `
+    <div class="finder">
+      <label for="quien">¿A quién encontraste?</label>
+      <div class="pick">
+        <select id="quien" ${intento ? "disabled" : ""}>
+          ${otros.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}
+        </select>
+        <button id="encontre" type="button" ${intento ? "disabled" : ""}>Lo encontré</button>
+      </div>
+      <p class="attempts">${intento
+        ? "Ya usaste tu intento de esta ronda. El nombre real no se revela."
+        : "Un solo intento por ronda. Si fallas, sigue buscando."}</p>
+    </div>`;
+}
+
+/* ---------- retos ---------- */
+
+function cuerpoPersonal(r) {
+  const idx = r.retos ? r.retos[yo] : undefined;
+  if (idx === undefined) {
+    return `<div class="espera"><div class="aro">★</div><p class="micro">Llegaste tarde a esta ronda: te toca esperar. En la siguiente ya juegas.</p></div>`;
+  }
+  const hecho = !!(miDoc().hechos || {})["r" + r.n + "_reto"];
+  return `
+    <p class="note">${esc(C.retos[idx])}</p>
+    <p class="micro">Nadie más tiene este reto. No expliques por qué lo haces.</p>
+    ${hecho
+      ? `<p class="hecho">Ya lo marcaste como cumplido.</p>`
+      : `<button class="seal" id="cumpliReto" type="button">Lo cumplí · +1 punto</button>`}`;
+}
+
+function cuerpoGrupal(r) {
+  const hecho = !!(miDoc().hechos || {})["r" + r.n + "_grupal"];
+  return `
+    <p class="note">${esc(C.grupales[r.grupal] || C.grupales[0])}</p>
+    <p class="micro">Lo hace todo el grupo al mismo tiempo.</p>
+    ${hecho
+      ? `<p class="hecho">Ya lo marcaste como cumplido.</p>`
+      : `<button class="seal" id="cumpliGrupal" type="button">Lo logramos · +1 punto</button>`}`;
+}
+
+/* ---------- misión ---------- */
+
+function bloqueMision() {
+  const m = misionMia();
+  if (!m) return "";
+  const soyBuscador = m.a === yo;
+  const companero = soyBuscador ? m.b : m.a;
+  const info = C.misiones[m.mision] || ["Misión", ""];
+  return `
+    <div class="mission">
+      <div class="lab">★ Misión secreta en pareja</div>
+      <strong>${esc(info[0])}</strong>
+      <p>${esc(info[1])}</p>
+    </div>
+    <p class="micro">En pareja con <b class="victima">${esc(companero)}</b>.</p>
+    ${m.victima
+      ? `<p class="micro">Víctima: <b class="victima">${esc(m.victima)}</b>.
+         Si los descubre, ella gana el punto y ustedes no.</p>`
+      : `<p class="micro">Sin víctima asignada: solo tienen que cumplirla.</p>`}
+    ${soyBuscador
+      ? `<div class="acciones">
+           <button class="seal" id="misionOk" type="button">Cumplida</button>
+           <button class="seal ghost" id="misionMal" type="button">Nos atraparon</button>
+         </div>
+         <button class="seal ghost" id="misionCambiar" type="button" style="margin-top:8px">Cambiar misión y víctima</button>`
+      : `<p class="micro">Tu compañero marca el resultado desde su carta.</p>`}`;
+}
+
+function bloqueCastigo() {
+  const lista = miDoc().castigos || [];
+  if (!lista.length) return "";
+  const ultimo = lista[lista.length - 1];
+  return `<p class="castigo-aviso">Castigo del organizador: ${esc(ultimo.texto)}</p>`;
+}
+
+function marcadorCorto() {
+  const filas = tablaPuntos(GENTE).slice(0, 8);
+  if (filas.length < 2) return "";
+  return `
+    <div class="stats" style="margin-top:16px">
+      <div class="stat"><b>${miPuntos()}</b><span>Tus puntos</span></div>
+      <div class="stat"><b>${desglosePuntos(miDoc()).busqueda}</b><span>Búsquedas</span></div>
+      <div class="stat"><b>${desglosePuntos(miDoc()).mision}</b><span>Misiones</span></div>
+    </div>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;font-size:.72rem;color:var(--muted);font-weight:800;letter-spacing:.1em;text-transform:uppercase">Marcador</summary>
+      <table class="tabla" style="margin-top:8px">
+        <tbody>${filas.map(f => `<tr><td>${esc(f.nombre)}${f.nombre === yo ? " (tú)" : ""}</td><td>${f.puntos}</td></tr>`).join("")}</tbody>
+      </table>
+    </details>`;
+}
+
+/* ---------- final ---------- */
+
+function pantallaFinal() {
+  const filas = tablaPuntos(GENTE);
+  const miPuesto = filas.findIndex(f => f.nombre === yo);
+  return `
+    <article class="letter">
+      <div class="exp"><span>Expediente cerrado</span><span class="stamp">Fin</span></div>
+      <div class="to">
+        <div class="kicker">Nochebuena terminada</div>
+        <h1>${esc(yo)}</h1>
+        <p>${miPuesto === 0 ? "Quedaste en primer lugar. 👑" : `Quedaste en el lugar ${miPuesto + 1}.`}</p>
+      </div>
+      <div class="final-puntos"><b>${miPuntos()}</b><span>puntos</span></div>
+      <div class="barra"><i style="width:${filas.length ? Math.round((miPuntos() / Math.max(1, filas[0].puntos)) * 100) : 0}%"></i></div>
+      <details open style="margin-top:16px">
+        <summary style="cursor:pointer;font-size:.72rem;color:var(--muted);font-weight:800;letter-spacing:.1em;text-transform:uppercase">Tabla final</summary>
+        <table class="tabla" style="margin-top:8px">
+          <tbody>${filas.map((f, i) => `<tr><td>${i + 1} · ${esc(f.nombre)}${f.nombre === yo ? " (tú)" : ""}</td><td>${f.puntos}</td></tr>`).join("")}</table>
+      </details>
+      ${bloqueCastigo()}
+      <p class="micro">Gracias por jugar. Nos vemos en la próxima Nochebuena.</p>
+    </article>`;
+}
+
+/* ---------- enlaces ---------- */
+
+function enlazar() {
+  document.querySelectorAll("[data-nombre]").forEach(b => {
+    b.addEventListener("click", () => elegirNombre(b.dataset.nombre));
+  });
+
+  const cambiar = document.getElementById("cambiarYo");
+  if (cambiar) cambiar.addEventListener("click", () => {
+    localStorage.removeItem("nv_yo");
+    yo = null;
+    ultimoHtml = "";
+    pintar();
+  });
+
+  const quien = document.getElementById("quien");
+  const boton = document.getElementById("encontre");
+  if (boton) boton.addEventListener("click", () => buscar(quien.value));
+
+  const reto = document.getElementById("cumpliReto");
+  if (reto) reto.addEventListener("click", () => cumplir("reto"));
+
+  const grupal = document.getElementById("cumpliGrupal");
+  if (grupal) grupal.addEventListener("click", () => cumplir("grupal"));
+
+  const ok = document.getElementById("misionOk");
+  if (ok) ok.addEventListener("click", () => cerrarMision("lograda"));
+
+  const mal = document.getElementById("misionMal");
+  if (mal) mal.addEventListener("click", () => cerrarMision("atrapada"));
+
+  const cambiarM = document.getElementById("misionCambiar");
+  if (cambiarM) cambiarM.addEventListener("click", cambiarMision);
+}
+
+async function elegirNombre(nombre) {
+  if (!nombres().includes(nombre)) return;
+  yo = nombre;
+  localStorage.setItem("nv_yo", nombre);
+
+  const previo = GENTE[miClave()];
+  const datos = {
+    nombre,
+    visto: Date.now()
+  };
+  if (!previo) {
+    datos.entro = Date.now();
+    datos.rondaEntrada = E.ronda || 0;
+    const enGuion = E.guion && E.guion.rondas.some(r => r.busca === nombre);
+    if (enJuego() && !enGuion) datos.tarde = true;
+  }
+  try {
+    await store.setDoc(COL.gente, miClave(), datos);
+  } catch (e) { aviso("No se pudo guardar tu nombre. Revisa la conexión."); }
+
+  // Si entró tarde, avisa a la base para que el panel lo acomode.
+  if (datos.tarde) {
+    store.setDoc(COL.estado, "principal", {
+      avisoTarde: { nombre, ronda: E.ronda, at: Date.now() }
+    }).catch(() => {});
+  }
+
+  ultimoHtml = "";
+  pintar();
+  aviso("Listo, " + nombre + ". Ya estás dentro.");
+}
+
+/* ---------- acciones ---------- */
+
+async function buscar(nombre) {
+  const r = ronda();
+  if (!r || r.tipo !== "busqueda" || r.busca !== yo) return;
+  if (nombre === yo) return;
+
+  if (nombre !== r.amigo) {
+    await store.txDoc(COL.gente, miClave(), (d) => {
+      const intentos = d.intentos || {};
+      if (intentos["r" + r.n]) return null;
+      return { intentos: { ...intentos, ["r" + r.n]: Date.now() } };
+    });
+    aviso("No era " + nombre + ". Sigue buscando: el nombre real no se revela.");
+    pintar();
+    return;
+  }
+
+  const clave = claveMision(E.partida, r.n, yo, r.amigo);
+  const res = await store.txDoc(COL.gente, miClave(), (d) => {
+    const hechos = d.hechos || {};
+    if (hechos["r" + r.n + "_finde"]) return null;
+    const puntos = d.puntos || {};
+    return {
+      hechos: { ...hechos, ["r" + r.n + "_finde"]: Date.now() },
+      encontradoEn: r.n,
+      amigo: r.amigo,
+      puntos: { ...puntos, busqueda: (puntos.busqueda || 0) + 1 }
+    };
+  });
+
+  if (!res) { aviso("Ese hallazgo ya estaba registrado."); return; }
+
+  const sorteo = sortearMision(C, yo, r.amigo, nombres());
+  await store.txDoc(COL.misiones, clave, (m) => {
+    if (m.estado) return null;
+    return {
+      ronda: r.n, a: yo, b: r.amigo, partida: E.partida || 0,
+      victima: sorteo.victima, mision: sorteo.mision,
+      estado: "activa", at: Date.now()
+    };
+  }, true);
+
+  store.addEvento({ tipo: "busqueda", quien: yo, ronda: r.n, puntos: 1, detalle: "era " + r.amigo });
+  aviso("¡Amigo secreto encontrado! Misión sorteada.");
+  pintar();
+}
+
+async function cumplir(clase) {
+  const r = ronda();
+  if (!r) return;
+  const llave = "r" + r.n + "_" + clase;
+  const campo = clase === "reto" ? "reto" : "grupal";
+
+  const res = await store.txDoc(COL.gente, miClave(), (d) => {
+    const hechos = d.hechos || {};
+    if (hechos[llave]) return null;
+    const puntos = d.puntos || {};
+    return {
+      hechos: { ...hechos, [llave]: Date.now() },
+      puntos: { ...puntos, [campo]: (puntos[campo] || 0) + 1 }
+    };
+  });
+
+  if (!res) { aviso("Ya lo habías marcado."); return; }
+  store.addEvento({ tipo: campo, quien: yo, ronda: r.n, puntos: 1, detalle: "" });
+  aviso("Anotado: +1 punto.");
+  pintar();
+}
+
+async function cerrarMision(estado) {
+  const m = misionMia();
+  if (!m || m.a !== yo) return;
+  const clave = claveMision(m.partida, m.ronda, m.a, m.b);
+
+  const res = await store.txDoc(COL.misiones, clave, (x) => {
+    if (x.estado !== "activa") return null;
+    return { estado, cerrada: Date.now() };
+  });
+
+  if (!res) { aviso("Esa misión ya se había cerrado."); return; }
+
+  if (estado === "lograda") {
+    await sumarMision(m.a);
+    await sumarMision(m.b);
+    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida" });
+    aviso("Misión cumplida: +1 para cada uno.");
+  } else {
+    if (m.victima) {
+      await store.txDoc(COL.gente, claveGente(m.victima), (d) => {
+        const puntos = d.puntos || {};
+        return { nombre: m.victima, puntos: { ...puntos, atrapado: (puntos.atrapado || 0) + 1 } };
+      });
+      store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b });
+    }
+    aviso("Los atraparon. Punto para " + (m.victima || "nadie") + ".");
+  }
+  pintar();
+}
+
+async function cambiarMision() {
+  const m = misionMia();
+  if (!m || m.a !== yo || m.estado !== "activa") return;
+  const sorteo = sortearMision(C, m.a, m.b, nombres());
+  const clave = claveMision(m.partida, m.ronda, m.a, m.b);
+  const res = await store.txDoc(COL.misiones, clave, (x) =>
+    x.estado === "activa" ? { mision: sorteo.mision, victima: sorteo.victima, cambio: Date.now() } : null
+  );
+  if (!res) { aviso("Esa misión ya se cerró."); return; }
+  aviso("Misión y víctima nuevas.");
+  pintar();
+}
+
+async function sumarMision(nombre) {
+  await store.txDoc(COL.gente, claveGente(nombre), (d) => {
+    const puntos = d.puntos || {};
+    return { nombre, puntos: { ...puntos, mision: (puntos.mision || 0) + 1 } };
+  });
+}
+
+/* ---------- reloj ---------- */
+
+function actualizarReloj() {
+  const el = document.getElementById("reloj");
+  if (!el || !E) return;
+  const ms = restanteRonda(E);
+  el.textContent = fmtReloj(ms);
+  el.parentElement.classList.toggle("corto", ms <= 60000 && E.fase === "jugando");
+}
+
+iniciar();

@@ -1,0 +1,248 @@
+/* ============================================================
+   Núcleo · conexión y estado compartido
+   Dos modos:
+   - firestore: la base del proyecto (el modo real)
+   - demo: solo este navegador, para revisar el diseño sin base
+   ============================================================ */
+
+const FBCFG = {
+  apiKey: "AIzaSyCwPf-Z_IU_JVB7ahSfwymXQVFEYzUAGs0",
+  authDomain: "navidad-mision.firebaseapp.com",
+  projectId: "navidad-mision",
+  storageBucket: "navidad-mision.firebasestorage.app",
+  messagingSenderId: "322870126271",
+  appId: "1:322870126271:web:ec8f743c8a843d4827080a"
+};
+
+const COL = {
+  estado: "nv_estado",
+  contenido: "nv_contenido",
+  gente: "nv_gente",
+  misiones: "nv_misiones",
+  eventos: "nv_eventos"
+};
+
+/* ---------- adaptador de demostración ---------- */
+
+function crearStoreDemo() {
+  const P = "nv_demo:";
+  const canal = "BroadcastChannel" in window ? new BroadcastChannel("nv_demo") : null;
+  const oyentes = { estado: [], contenido: [], gente: [], misiones: [], eventos: [] };
+
+  const leer = (k, porDefecto) => {
+    try {
+      const v = localStorage.getItem(P + k);
+      return v ? JSON.parse(v) : porDefecto;
+    } catch (e) { return porDefecto; }
+  };
+  const escribir = (k, v) => {
+    localStorage.setItem(P + k, JSON.stringify(v));
+    if (canal) canal.postMessage(k);
+    emitir(k);
+  };
+  const emitir = (k) => {
+    const mapa = {
+      estado: ["estado", leer("estado", null)],
+      contenido: ["contenido", leer("contenido", null)],
+      gente: ["gente", leer("gente", {})],
+      misiones: ["misiones", leer("misiones", {})],
+      eventos: ["eventos", leer("eventos", [])]
+    }[k];
+    if (mapa) oyentes[mapa[0]].forEach(cb => cb(mapa[1]));
+  };
+  if (canal) canal.onmessage = (e) => emitir(e.data);
+  window.addEventListener("storage", (e) => {
+    if (e.key && e.key.startsWith(P)) emitir(e.key.slice(P.length));
+  });
+
+  const suscribir = (tipo, cb) => {
+    oyentes[tipo].push(cb);
+    const inicial = {
+      estado: () => leer("estado", null),
+      contenido: () => leer("contenido", null),
+      gente: () => leer("gente", {}),
+      misiones: () => leer("misiones", {}),
+      eventos: () => leer("eventos", [])
+    }[tipo]();
+    setTimeout(() => cb(inicial), 0);
+    return () => { oyentes[tipo] = oyentes[tipo].filter(x => x !== cb); };
+  };
+
+  /* En demo se guarda con nombres cortos; la app usa COL.*. */
+  const corto = (nombre) => String(nombre).replace(/^nv_/, "");
+
+  const txDoc = async (coleccion, id, fn) => {
+    coleccion = corto(coleccion);
+    const todo = leer(coleccion, {});
+    const actual = todo[id] || {};
+    const salida = fn({ ...actual });
+    if (salida === null || salida === undefined) return null;
+    todo[id] = { ...actual, ...salida };
+    escribir(coleccion, todo);
+    return todo[id];
+  };
+
+  const sumar = async (coleccion, id, campo, delta) => {
+    return txDoc(coleccion, id, (d) => {
+      const puntos = d.puntos || {};
+      return { puntos: { ...puntos, [campo]: (puntos[campo] || 0) + delta } };
+    });
+  };
+
+  const txEstado = (fn) => {
+    const actual = leer("estado", {});
+    const salida = fn({ ...actual });
+    if (salida === null || salida === undefined) return null;
+    escribir("estado", { ...actual, ...salida });
+    return { ...actual, ...salida };
+  };
+
+  return {
+    modo: "demo",
+    probar: async () => true,
+    estado: (cb) => suscribir("estado", cb),
+    contenido: (cb) => suscribir("contenido", cb),
+    gente: (cb) => suscribir("gente", cb),
+    misiones: (cb) => suscribir("misiones", cb),
+    eventos: (cb) => suscribir("eventos", cb),
+
+    async setEstado(patch) {
+      const actual = leer("estado", {});
+      escribir("estado", { ...actual, ...patch });
+    },
+    async txEstado(fn) { return txEstado(fn); },
+    async txDoc(coleccion, id, fn) { return txDoc(coleccion, id, fn); },
+    async setDoc(coleccion, id, datos) {
+      coleccion = corto(coleccion);
+      if (coleccion === "estado") return this.setEstado(datos);
+      if (coleccion === "contenido") {
+        escribir("contenido", { ...leer("contenido", {}), ...datos });
+        return;
+      }
+      const todo = leer(coleccion, {});
+      todo[id] = { ...(todo[id] || {}), ...datos };
+      escribir(coleccion, todo);
+    },
+    async sumarPuntos(id, campo, delta) {
+      return sumar("gente", id, campo, delta);
+    },
+    async borrarDoc(coleccion, id) {
+      coleccion = corto(coleccion);
+      const todo = leer(coleccion, {});
+      delete todo[id];
+      escribir(coleccion, todo);
+    },
+    async addEvento(ev) {
+      const lista = leer("eventos", []);
+      lista.unshift({ ...ev, id: "e" + Date.now() + Math.random().toString(36).slice(2, 6) });
+      escribir("eventos", lista.slice(0, 400));
+    }
+  };
+}
+
+/* ---------- adaptador de Firestore ---------- */
+
+function crearStoreFire() {
+  if (!window.firebase) throw new Error("Firebase no cargó");
+  if (!firebase.apps.length) firebase.initializeApp(FBCFG);
+  const db = firebase.firestore();
+  const inc = firebase.firestore.FieldValue.increment;
+
+  const leerCol = (nombre) => (cb) =>
+    db.collection(nombre).onSnapshot(
+      (snap) => {
+        const datos = {};
+        snap.forEach((d) => { datos[d.id] = { id: d.id, ...d.data() }; });
+        cb(datos);
+      },
+      (e) => console.warn("Sin permiso para leer " + nombre, e.code)
+    );
+
+  const objDoc = (nombre, id) => (cb) =>
+    db.collection(nombre).doc(id).onSnapshot(
+      (d) => cb(d.exists ? { id: d.id, ...d.data() } : null),
+      (e) => console.warn("Sin permiso para leer " + nombre + "/" + id, e.code)
+    );
+
+  return {
+    modo: "firestore",
+    async probar() {
+      await db.collection(COL.estado).doc("principal").get();
+      return true;
+    },
+    estado: objDoc(COL.estado, "principal"),
+    contenido: objDoc(COL.contenido, "principal"),
+    gente: leerCol(COL.gente),
+    misiones: leerCol(COL.misiones),
+    eventos: leerCol(COL.eventos),
+
+    setEstado(patch) {
+      return db.collection(COL.estado).doc("principal").set(patch, { merge: true });
+    },
+    txEstado(fn) {
+      return this.txDoc(COL.estado, "principal", fn, true);
+    },
+    async txDoc(nombre, id, fn, crearSiFalta = false) {
+      const ref = db.collection(nombre).doc(id);
+      return db.runTransaction(async (t) => {
+        const snap = await t.get(ref);
+        const actual = snap.exists ? snap.data() : {};
+        if (!snap.exists && !crearSiFalta) return null;
+        const salida = fn({ ...actual });
+        if (salida === null || salida === undefined) return null;
+        t.set(ref, salida, { merge: true });
+        return { ...actual, ...salida };
+      });
+    },
+    setDoc(nombre, id, datos) {
+      return db.collection(nombre).doc(id).set(datos, { merge: true });
+    },
+    sumarPuntos(id, campo, delta) {
+      return db.collection(COL.gente).doc(id).set(
+        { puntos: { [campo]: inc(delta) } }, { merge: true }
+      );
+    },
+    borrarDoc(nombre, id) {
+      return db.collection(nombre).doc(id).delete();
+    },
+    addEvento(ev) {
+      return db.collection(COL.eventos).add({ ...ev, at: Date.now() });
+    }
+  };
+}
+
+/* ---------- arranque ---------- */
+
+async function abrirStore() {
+  if (modoDemo()) return crearStoreDemo();
+
+  let store;
+  try {
+    store = crearStoreFire();
+  } catch (e) {
+    return { error: "sin-firebase", detalle: e.message };
+  }
+
+  try {
+    await Promise.race([
+      store.probar(),
+      new Promise((_, mal) => setTimeout(() => mal(new Error("tiempo de espera")), 8000))
+    ]);
+    return store;
+  } catch (e) {
+    return { error: "sin-permiso", detalle: "La base de datos no acepta la conexión." };
+  }
+}
+
+/* Muestra el aviso de base cerrada en cualquier pantalla. */
+function pintarErrorBase(pantalla, detalle) {
+  const caja = document.getElementById("app") || document.body;
+  caja.innerHTML = `
+    <section class="panel-error">
+      <h1>No hay conexión con la base</h1>
+      <p>${esc(detalle || "La base de datos no acepta la conexión.")}</p>
+      <p class="micro">El organizador debe abrir el permiso en Firebase. Mientras tanto puedes ver el diseño con
+      <a href="?demo=1">el modo de prueba</a>.</p>
+    </section>`;
+  pantalla.ocultarCarga?.();
+}
