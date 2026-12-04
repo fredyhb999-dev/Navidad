@@ -404,8 +404,10 @@ footer{position:relative;z-index:1;text-align:center;font-size:.68rem;letter-spa
 .aviso.on{opacity:1;transform:translate(-50%,0)}
 
 body.tv{overflow:hidden;height:100vh;background:
-  radial-gradient(1400px 700px at 50% -10%,rgba(216,168,78,.16),transparent 60%),
-  linear-gradient(160deg,#061a15,#0b2b22 50%,#0a241d)}
+  radial-gradient(1400px 700px at 50% -10%,rgba(216,168,78,.12),transparent 60%),
+  linear-gradient(180deg,rgba(4,24,16,.80),rgba(4,24,16,.72) 50%,rgba(4,24,16,.62)),
+  url("fondo-tele.jpg") center/cover no-repeat fixed}
+body.tv .tv-der{background:rgba(0,0,0,.3)}
 .tv{height:100vh;display:flex;flex-direction:column;padding:0}
 .tv .papel{height:46px;flex:0 0 auto}
 .tv .papel i{height:42px}
