@@ -44,6 +44,8 @@ details summary{cursor:pointer;font-weight:700;margin-bottom:8px}
 <header><div class="deco">🎄🎅🎁⭐🦌</div><h1>Misión Secreta Navideña</h1><p class="sub">Locuras, retos y amigos secretos entre adultos. Junta puntos para la subasta de regalos 🎁 (¡y no hagas trampa!)</p></header>
 <div id="app"></div>
 </main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 var TRIG=[["Ponte de pie, levanta los brazos y grita “¡Feliz Navidad, familia!”","se pondrá de pie, levantará los brazos y gritará “¡Feliz Navidad, familia!”"],["Finge que se te cayó un anillo invisible y búscalo bajo la mesa","fingirá que se le cayó un anillo invisible y lo buscará bajo la mesa"],["Imita una campanita con la boca tres veces","imitará una campanita con la boca tres veces"],["Di “¡atención, atención!” y haz una reverencia a nadie","dirá “¡atención, atención!” y hará una reverencia a nadie"],["Estornuda dramáticamente tres veces seguidas","estornudará dramáticamente tres veces seguidas"],["Tócate la nariz y di “Rodolfo, ¿eres tú?”","se tocará la nariz y dirá “Rodolfo, ¿eres tú?”"],["Da una vuelta completa diciendo “ho ho ho”","dará una vuelta completa diciendo “ho ho ho”"],["Silba una canción navideña y quédate congelado","silbará una canción navideña y se quedará congelado"],["Aplaude muy lento y di “bravo, bravo”","aplaudirá muy lento y dirá “bravo, bravo”"],["Suspira con la mano en el pecho: “qué hermosa es la Nochebuena”","suspirará con la mano en el pecho: “qué hermosa es la Nochebuena”"]];
 var RESP=[["Da tres saltitos en tu lugar.","dará tres saltitos en su lugar"],["Levanta un vaso imaginario y di “¡salud!”.","levantará un vaso imaginario y dirá “¡salud!”"],["Tócate la cabeza y di “mi gorrito”.","se tocará la cabeza y dirá “mi gorrito”"],["Aplaude una sola vez, muy fuerte.","aplaudirá una sola vez, muy fuerte"],["Tápate la boca con cara de sorpresa.","se tapará la boca con cara de sorpresa"],["Hazle a alguien la seña de tomar una foto con las manos.","hará la seña de tomar una foto con las manos"],["Haz sonar un chiflido largo.","hará sonar un chiflido largo"],["Haz una reverencia elegante.","hará una reverencia elegante"],["Mira al techo y pregunta “¿escucharon eso?”.","mirará al techo y preguntará “¿escucharon eso?”"],["Dile a quien tengas más cerca “te estaba buscando” y sigue como si nada.","le dirá a quien tenga más cerca “te estaba buscando” y seguirá como si nada"],["Brinda con quien tengas al lado: “por los que no vinieron”.","brindará con quien tenga al lado: “por los que no vinieron”"],["Guiña el ojo a tres personas distintas.","guiñará el ojo a tres personas distintas"]];
@@ -52,6 +54,9 @@ var SOLO=["Logra que alguien te cuente su peor cita o su ex más raro, sin decir
 var GRUPO=["Reto de grupo: formen una ola (de pie, brazos arriba) sin que nadie diga una sola palabra.","Reto de grupo: cuenten del 1 al 20 uno por uno, en desorden y sin acordar turnos. Si dos hablan a la vez, empiezan de nuevo.","Reto de grupo: cada quien dice en una palabra qué quiere para el próximo año, y entre todos arman una frase con sentido.","Reto de grupo: un brindis colectivo donde cada persona suma una línea sin repetir lo anterior.","Reto de grupo: cada persona dice en voz alta, con cariño, un defecto simpático de quien tiene a su derecha."];
 var MIS=["Operación Escondite: uno distrae a la víctima con plática y el otro le quita un objeto (no valioso) y lo esconde. Si la víctima se da cuenta en 5 minutos, ella gana 1 punto; si no, ganan ustedes.","Operación Fan Club: aplaudan y griten “¡el mejor del año!” a la víctima sin explicar por qué. Ganan si ella pregunta qué pasa y ustedes solo dicen “ya sabes”.","Operación Coro: logren que la víctima termine tarareando una canción navideña sin darse cuenta de que ustedes la empezaron.","Operación Chisme: inventen entre los dos un chisme absurdo e inofensivo y háganlo llegar a una tercera persona. Ganan si lo escuchan repetido antes de que acabe la dinámica.","Operación Estatua: congélense los dos en una pose rara cada vez que la víctima los mire, durante 2 minutos.","Operación Cosquillas: uno distrae a la víctima y el otro le hace cosquillas por sorpresa. Ganan si no adivina quién fue.","Operación Confesión: logren que la víctima admita en voz alta que se equivocó en algo."];
 var mem={},db=null,started=false,scores={},app=document.getElementById("app"),code=null,cfg=null,me=null,timer=null,lastCur=-2;
+var FBCFG={apiKey:"AIzaSyCwPf-Z_IU_JVB7ahSfwymXQVFEYzUAGs0",authDomain:"navidad-mision.firebaseapp.com",projectId:"navidad-mision",storageBucket:"navidad-mision.firebasestorage.app",messagingSenderId:"322870126271",appId:"1:322870126271:web:ec8f743c8a843d4827080a"};
+var ORG_KEY="ponche2026",CAST=["Hablar como pirata durante 10 minutos","Cantar un villancico con voz de ópera frente a todos","Servir bebidas a toda la mesa durante una ronda","Bailar sin música durante 30 segundos","Aceptar el apodo que le ponga el grupo hasta el final de la fiesta","Hacer 10 sentadillas diciendo “ho ho ho” en cada una","Pedirle perdón a un adorno navideño con mucho sentimiento"],PENS=[],otimer=null,ofired={},lastDocs=[];
+try{firebase.initializeApp(FBCFG);db=firebase.firestore()}catch(e){db=null}
 function sget(k){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return mem[k]||null}
 function sset(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function enc(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
@@ -83,6 +88,42 @@ var CTX=null;
 function sync(){if(!db||!CTX)return;var st=getSt(),as=CTX.valid(CTX.cur()),cl=0;as.forEach(function(x){if(st.claims[x.k]!==undefined)cl++});
 db.collection("points").doc(myDoc()).set({code:code,name:me,total:total(st.claims),claimed:cl,assignedCount:as.length,assigned:as.map(function(x){return x.k}),maxRondas:CTX.maxR,maxBanco:MIS.length*3,claims:st.claims,log:st.log,start:cfg.start,min:cfg.min,at:Date.now()}).catch(function(){})}
 function claim(key,pts){var st=getSt();if(st.claims[key]!==undefined)return;st.claims[key]=pts;st.log=(st.log||[]).concat([{k:key,p:pts,t:Date.now()}]);sset("nav4:"+code+":"+me,st);sync()}
+
+function g(i){return document.getElementById(i)}
+function penListHtml(){if(!PENS.length)return'<p class="warn">Sin castigos aplicados.</p>';return PENS.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)}).map(function(p){return'<p>'+esc(p.name)+': '+esc(p.castigo||"")+' <b>('+p.pts+')</b> <button class="alt" data-del="'+esc(p.id)+'" style="width:auto;padding:4px 10px;margin:0">Quitar</button></p>'}).join("")}
+function orgRefresh(){var e=g("pl");if(e)e.innerHTML=penListHtml()}
+function olog(t){var e=g("olog");if(e)e.textContent=new Date().toLocaleTimeString()+"  "+t+"\n"+e.textContent}
+function ofmt(ms){var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h?h+" h ":"")+m+":"+("0"+s%60).slice(-2)}
+function ofire(label){var u=(sget("nav4:orgurl")||"").trim();if(!u){olog("⚠️ Falta el link");return}fetch(u,{mode:"no-cors"}).then(function(){olog("✅ Enviado: "+label)}).catch(function(){var i=new Image();i.src=u;olog("↗️ Enviado (modo alterno): "+label)})}
+function auditDocs(docs){var out=[];docs.forEach(function(d){var f=[],as=d.assigned||[],cl=d.claims||{},lg=d.log||[],tot=0;
+for(var k in cl){tot+=cl[k];if(/^[ftsg]\d+$/.test(k)){if(as.indexOf(k)<0)f.push("reclamó "+k+" sin tarea asignada");else{var r=+k.slice(1),t=0;lg.forEach(function(x){if(x.k===k)t=x.t});if(t&&t<d.start+r*d.min*60000-5000)f.push("reclamó "+k+" antes de que empezara la ronda")}}}
+if(tot>(d.maxRondas||0)+(d.maxBanco||0))f.push("tiene "+tot+" puntos y el máximo posible es "+((d.maxRondas||0)+(d.maxBanco||0)));
+out.push({name:d.name,total:tot,claimed:d.claimed,assigned:d.assignedCount,flags:f})});return out}
+function orgPanel(){
+if(sget("nav4:org")!=="1"){var k=prompt("Clave de organizador:");if(k!==ORG_KEY)return;sset("nav4:org","1")}
+clearInterval(timer);var N=2*cfg.names.length;
+var h='<div class="card r"><b>👑 Modo organizador</b><p class="warn">Deja esta pestaña abierta en tu computadora. El link de Alexa se guarda solo en este navegador.</p></div>';
+h+='<div class="card g"><b>🔔 Disparador de Alexa</b><label>Link de tu rutina</label><input id="ou" value="'+esc(sget("nav4:orgurl")||"")+'" placeholder="https://..."><button class="alt" id="ot">Probar link ahora</button><button class="gr" id="oon">▶ Activar disparador ('+N+' rondas)</button><button class="alt" id="oof" disabled>■ Detener</button><p>Estado: <b id="ost">Apagado</b> · Próxima: <b id="onx">—</b></p><div class="code" id="olog" style="max-height:120px;overflow:auto;white-space:pre-wrap"></div></div>';
+h+='<div class="card b"><b>🔎 Auditoría</b><button class="gr" id="oa">Revisar ahora</button><button class="alt" id="oc">Mostrar datos (JSON) para copiar</button><div id="ar"></div></div>';
+h+='<div class="card r"><b>⚖️ Aplicar castigo</b><label>Persona</label><select id="pn">'+cfg.names.map(function(x){return'<option>'+esc(x)+'</option>'}).join("")+'</select><label>Castigo</label><select id="pc">'+CAST.map(function(x){return'<option>'+esc(x)+'</option>'}).join("")+'</select><label>Puntos a restar</label><input id="pp" type="number" value="2" min="0"><button id="pa">Aplicar castigo</button><div id="pl">'+penListHtml()+'</div></div><button class="alt" id="ob">← Volver a mi pantalla</button>';
+app.innerHTML=h;
+g("ou").onchange=function(){sset("nav4:orgurl",g("ou").value.trim())};
+g("ot").onclick=function(){sset("nav4:orgurl",g("ou").value.trim());ofire("PRUEBA")};
+g("oon").onclick=function(){sset("nav4:orgurl",g("ou").value.trim());if(!g("ou").value.trim()){olog("⚠️ Falta el link");return}
+ofired={};clearInterval(otimer);g("oon").disabled=true;g("oof").disabled=false;g("ost").textContent="Activo";olog("Activado: "+N+" rondas cada "+cfg.min+" min");var ms=cfg.min*60000;
+otimer=setInterval(function(){var e=Date.now()-cfg.start,nx=g("onx"),i=Math.floor(e/ms);
+if(e<0){if(nx)nx.textContent="Empieza en "+ofmt(-e);return}
+if(i<N){if(!ofired[i]){ofired[i]=1;if(e-i*ms<90000)ofire("Ronda "+(i+1)+" de "+N);else olog("⏭️ Ronda "+(i+1)+" ya había pasado (no enviada)")}if(nx)nx.textContent=(i+1<N?"Ronda "+(i+2)+" en ":"Fin en ")+ofmt(ms-(e%ms))}
+else{clearInterval(otimer);if(nx)nx.textContent="Terminó 🏁";var st=g("ost");if(st)st.textContent="Terminado"}},1000)};
+g("oof").onclick=function(){clearInterval(otimer);g("ost").textContent="Apagado";g("oon").disabled=false;g("oof").disabled=true;olog("Detenido")};
+g("oa").onclick=function(){if(!db){g("ar").textContent="Sin conexión a la base de datos.";return}g("ar").textContent="Cargando...";
+db.collection("points").get().then(function(sn){lastDocs=[];sn.docs.forEach(function(x){var v=x.data();if(v&&v.code===code)lastDocs.push(v)});
+var res=auditDocs(lastDocs),seen={},html="";res.forEach(function(r){seen[r.name]=1;html+='<p><b>'+esc(r.name)+'</b> · '+r.total+' pts · tareas '+r.claimed+'/'+r.assigned+(r.flags.length?'<br><span style="color:var(--red)">⚠️ '+r.flags.map(esc).join('<br>⚠️ ')+'</span>':' · ✅ sin anomalías')+'</p>'});
+cfg.names.forEach(function(x){if(!seen[x])html+='<p class="warn">'+esc(x)+': sin datos todavía</p>'});g("ar").innerHTML=html||"Sin datos."}).catch(function(){g("ar").textContent="Error al leer los datos."})};
+g("oc").onclick=function(){var t=JSON.stringify(lastDocs,null,1);g("ar").innerHTML='<textarea id="jx"></textarea><p class="warn">Copia todo y pégaselo a Claude para el análisis. (Primero toca “Revisar ahora” para cargar los datos.)</p>';g("jx").value=t;try{g("jx").select();navigator.clipboard.writeText(t)}catch(e){}};
+g("pa").onclick=function(){if(!db)return;var p=Math.abs(+g("pp").value||0);db.collection("penalties").add({code:code,name:g("pn").value,castigo:g("pc").value,pts:-p,ts:Date.now()}).then(function(){olog("Castigo aplicado a "+g("pn").value)}).catch(function(){olog("⚠️ No se pudo guardar el castigo")})};
+g("pl").onclick=function(ev){var id=ev.target.getAttribute&&ev.target.getAttribute("data-del");if(id&&db)db.collection("penalties").doc(id).delete().catch(function(){})};
+g("ob").onclick=function(){pick()}}
 function play(){
 var names=cfg.names.slice().sort(),n=names.length,N=2*n,A=assign(cfg.names),order=shuf(names,rng(hs(code+"o"))),pen={},myPen=[];
 function info(r){var o={r:r};if(r%2===0){var k=r/2;o.kind="B";o.s=order[k];o.t=A[o.s];o.L=k%2===0;o.trig=TRIG[k%TRIG.length];
@@ -118,17 +159,17 @@ MIS.forEach(function(m,i){h+='<p><b>'+(i+1)+'.</b> '+esc(m)+'</p>'+btn(st,"b"+i,
 h+='</div><div class="card r"><b>🏆 Marcador para la subasta</b><table>';
 cfg.names.map(function(x){var d=scores[x]||{};return[x,(x===me?total(st.claims):(d.total||0))+(pen[x]||0),x===me?cl+"/"+as.length:(d.assignedCount!==undefined?d.claimed+"/"+d.assignedCount:"–")]}).sort(function(a,b){return b[1]-a[1]}).forEach(function(r,i){h+='<tr><td>'+(i===0?'👑 ':'')+esc(r[0])+(r[0]===me?' (tú)':'')+' <span class="warn">tareas '+r[2]+'</span></td><td>'+r[1]+'</td></tr>'});
 h+='</table>'+(db?'':'<p class="warn">Marcador compartido no disponible en este celular.</p>')+'<p class="warn">Todo queda registrado: el juez revisa quién reclamó puntos sin tarea. 👀</p></div>';
-var rv=st.claims.rev!==undefined;h+='<button class="alt" id="rv"'+(rv?' disabled':'')+'>'+(rv?'Tu amigo secreto es: '+esc(A[me]):'Me rindo: mostrar mi amigo secreto (−1 punto)')+'</button><button class="alt" id="rs">Cambiar de persona</button>';
+var rv=st.claims.rev!==undefined;h+='<button class="alt" id="rv"'+(rv?' disabled':'')+'>'+(rv?'Tu amigo secreto es: '+esc(A[me]):'Me rindo: mostrar mi amigo secreto (−1 punto)')+'</button><button class="alt" id="rs">Cambiar de persona</button><button class="alt" id="og">👑 Modo organizador</button>';
 app.innerHTML=h;
 [].forEach.call(app.querySelectorAll("button[data-k]"),function(b){b.onclick=function(){claim(b.dataset.k,+b.dataset.p);draw()}});
 document.getElementById("rv").onclick=function(){claim("rev",-1);draw()};
-document.getElementById("rs").onclick=function(){sset("nav4:"+code+":me",null);pick()};tick()}
+document.getElementById("rs").onclick=function(){sset("nav4:"+code+":me",null);pick()};document.getElementById("og").onclick=orgPanel;tick()}
 function tick(){var el=document.getElementById("cd2");if(!el)return;var ms=cfg.min*60000,e=Date.now()-cfg.start,left=e<0?-e:ms-(e%ms),s=Math.floor(left/1000);
 var d=Math.floor(s/86400),hh=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);el.textContent=(d?d+" d ":"")+(hh?hh+" h ":"")+m+":"+("0"+s%60).slice(-2)+" min"}
 function redraw(){var a=document.activeElement;if(!a||a.tagName!=="BUTTON")draw()}
-if(!started&&window.claude){started=true;claude.use("db").then(function(d){if(!d)return;db=d;sync();
+if(!started&&db){started=true;sync();
 db.collection("points").onSnapshot(function(sn){scores={};sn.docs.forEach(function(x){var v=x.data();if(v&&v.code===code)scores[v.name]=v});redraw()},function(){});
-db.collection("penalties").onSnapshot(function(sn){pen={};myPen=[];sn.docs.forEach(function(x){var v=x.data();if(v&&v.code===code){pen[v.name]=(pen[v.name]||0)+(v.pts||0);if(v.name===me)myPen.push(v)}});redraw()},function(){})}).catch(function(){})}
+db.collection("penalties").onSnapshot(function(sn){pen={};myPen=[];PENS=[];sn.docs.forEach(function(x){var v=x.data();if(v&&v.code===code){v.id=x.id;PENS.push(v);pen[v.name]=(pen[v.name]||0)+(v.pts||0);if(v.name===me)myPen.push(v)}});redraw();orgRefresh()},function(){})}
 draw();sync();clearInterval(timer);timer=setInterval(function(){if(cur()!==lastCur){draw();sync()}else tick()},1000)}
 snow();var hh=(location.hash||"").slice(1);if(hh&&load(hh))pick();else home();
 </script>
