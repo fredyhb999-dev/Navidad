@@ -216,7 +216,7 @@ function pantallaCarta() {
     titulo = "Lo que te toca";
   } else {
     cuerpo = cuerpoGrupal(r);
-    titulo = "Lo que toca al grupo";
+    titulo = "Lo que te toca";
   }
 
   const pausa = E.fase === "pausa"
@@ -536,7 +536,7 @@ function cuerpoGrupal(r) {
     <p class="note">${esc(C.grupales[r.grupal] || C.grupales[0])}</p>
     ${hecho
       ? `<p class="hecho">Ya lo marcaste como cumplido.</p>`
-      : `<button class="seal" id="cumpliGrupal" type="button">Lo logramos · +1 punto</button>`}`;
+      : `<button class="seal" id="cumpliGrupal" type="button">Lo cumplí · +1 punto</button>`}`;
 }
 
 /* ---------- misión ---------- */
