@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disparador de rondas</title>
+<style>
+body{font-family:system-ui,Segoe UI,sans-serif;max-width:560px;margin:20px auto;padding:0 14px;background:#fff4e6;color:#2b1d1d}
+h1{color:#c62828}
+.card{background:#fff;border:1px solid #f2c9a8;border-left:6px solid #1b8a3e;border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;font-weight:700;margin:10px 0 4px}
+input{width:100%;padding:9px;border:1px solid #f2c9a8;border-radius:8px;font:inherit}
+button{font:inherit;font-weight:800;border:0;border-radius:10px;padding:11px;width:100%;margin-top:10px;background:#c62828;color:#fff;cursor:pointer}
+button.g{background:#1b8a3e}button.x{background:#555}
+#log{font-family:monospace;font-size:.85rem;max-height:220px;overflow:auto;white-space:pre-wrap}
+.big{font-size:1.4rem;font-weight:800;color:#1b8a3e}
+</style>
+</head>
+<body>
+<h1>🎄 Disparador de rondas</h1>
+<p>Déjalo abierto en esta computadora durante toda la dinámica. No dejes que la computadora se suspenda.</p>
+<div class="card">
+<label>Link que dispara tu rutina (se trata como contraseña)</label>
+<input id="url" placeholder="https://...">
+<label>Fecha y hora de inicio (igual que en la página)</label>
+<input id="st" type="datetime-local">
+<label>Minutos por ronda</label>
+<input id="min" type="number" value="10" min="1">
+<label>Número de rondas (2 por cada persona)</label>
+<input id="n" type="number" value="16" min="1">
+<button class="x" id="test">Probar el link ahora</button>
+<button class="g" id="go">▶ Activar disparador</button>
+<button id="stop" disabled>■ Detener</button>
+</div>
+<div class="card">
+<div>Estado: <b id="state">Apagado</b></div>
+<div>Próxima ronda: <span class="big" id="next">—</span></div>
+</div>
+<div class="card"><b>Registro</b><div id="log"></div></div>
+<script>
+var timer=null,fired={},$=function(i){return document.getElementById(i)};
+function log(t){var d=new Date().toLocaleTimeString();$("log").textContent=d+"  "+t+"\n"+$("log").textContent}
+function fire(label){var u=$("url").value.trim();if(!u){log("⚠️ Falta el link");return}
+fetch(u,{mode:"no-cors"}).then(function(){log("✅ Enviado: "+label)}).catch(function(){var i=new Image();i.src=u;log("↗️ Enviado (modo alterno): "+label)})}
+$("test").onclick=function(){fire("PRUEBA")};
+$("go").onclick=function(){
+var st=new Date($("st").value).getTime(),ms=($("min").value|0)*60000,n=$("n").value|0;
+if(!st||!ms||!n||!$("url").value.trim()){log("⚠️ Completa link, inicio, minutos y rondas");return}
+fired={};clearInterval(timer);$("go").disabled=true;$("stop").disabled=false;$("state").textContent="Activo";
+log("Activado. Rondas: "+n+" cada "+(ms/60000)+" min.");
+timer=setInterval(function(){
+var now=Date.now(),e=now-st;
+if(e<0){$("next").textContent="Empieza en "+fmt(-e);return}
+var i=Math.floor(e/ms);
+if(i<n){
+ if(!fired[i]){fired[i]=1;if(e-i*ms<90000)fire("Ronda "+(i+1)+" de "+n);else log("⏭️ Ronda "+(i+1)+" ya había pasado (no enviada)")}
+ $("next").textContent=(i+1<n?"Ronda "+(i+2)+" en ":"Fin en ")+fmt(ms-(e%ms))
+}else{$("next").textContent="Terminó 🏁";$("state").textContent="Terminado";clearInterval(timer);$("go").disabled=false;$("stop").disabled=true}
+},1000)};
+$("stop").onclick=function(){clearInterval(timer);$("state").textContent="Apagado";$("go").disabled=false;$("stop").disabled=true;log("Detenido")};
+function fmt(ms){var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h?h+" h ":"")+m+":"+("0"+s%60).slice(-2)}
+</script>
+</body>
+</html>
