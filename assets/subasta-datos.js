@@ -51,24 +51,60 @@ const SUB = {
   },
 
   lotes: [
-    { id: "L1", nombre: "Para el que madruga", pista: "Algo para empezar el día.", contenido: "Regalo sorpresa 1" },
-    { id: "L2", nombre: "Talla misterio", pista: "Adivina si te queda.", contenido: "Regalo sorpresa 2" },
-    { id: "L3", nombre: "No apto para tímidos", pista: "Úsalo con confianza.", contenido: "Regalo sorpresa 3" },
-    { id: "L4", nombre: "El consentido", pista: "Para el favorito de la casa.", contenido: "Regalo sorpresa 4" },
-    { id: "L5", nombre: "Para el que siempre tiene frío", pista: "Abrígalo.", contenido: "Regalo sorpresa 5" },
-    { id: "L6", nombre: "Sorpresa de medianoche", pista: "No lo abras antes.", contenido: "Regalo sorpresa 6" },
-    { id: "L7", nombre: "El que nadie quiere", pista: "Alguien se lo llevará.", contenido: "Regalo sorpresa 7" },
-    { id: "L8", nombre: "Para el alma de la fiesta", pista: "Brilla.", contenido: "Regalo sorpresa 8" },
-    { id: "L9", nombre: "El clásico", pista: "Nunca falla.", contenido: "Regalo sorpresa 9" },
-    { id: "L10", nombre: "Para el que se porta bien", pista: "Te lo ganaste.", contenido: "Regalo sorpresa 10" }
+    { id: "L1", nombre: "Lote 1" },
+    { id: "L2", nombre: "Lote 2" },
+    { id: "L3", nombre: "Lote 3" },
+    { id: "L4", nombre: "Lote 4" },
+    { id: "L5", nombre: "Lote 5" },
+    { id: "L6", nombre: "Lote 6" },
+    { id: "L7", nombre: "Lote 7" },
+    { id: "L8", nombre: "Lote 8" },
+    { id: "L9", nombre: "Lote 9" },
+    { id: "L10", nombre: "Lote 10" }
   ],
 
   cajas: [
-    { id: "C1", nombre: "Caja 1", pista: "¿Te atreves?", contenido: "Sorpresa 1" },
-    { id: "C2", nombre: "Caja 2", pista: "¿Te atreves?", contenido: "Sorpresa 2" },
-    { id: "C3", nombre: "Caja 3", pista: "¿Te atreves?", contenido: "Sorpresa 3" },
-    { id: "C4", nombre: "Caja 4", pista: "¿Te atreves?", contenido: "Sorpresa 4" },
-    { id: "C5", nombre: "Caja 5", pista: "¿Te atreves?", contenido: "Sorpresa 5" }
+    { id: "C1", nombre: "Caja 1" },
+    { id: "C2", nombre: "Caja 2" },
+    { id: "C3", nombre: "Caja 3" },
+    { id: "C4", nombre: "Caja 4" },
+    { id: "C5", nombre: "Caja 5" }
+  ],
+
+  /* Frases para la tele: nadie sabe qué hay dentro. */
+  frases: [
+    "Podría ser un calcetín con la cara del abuelo.",
+    "Podría ser una taza que dice «jefe».",
+    "Podría ser ropa interior de Santa.",
+    "Podría ser un jabón con forma de jitomate.",
+    "Podría ser una bufanda tejida por alguien que no sabe tejer.",
+    "Podría ser un libro que nadie va a leer.",
+    "Podría ser una vela con olor a ponche.",
+    "Podría ser un imán de nevera con tu cara.",
+    "Podría ser un pantalón dos tallas más chico.",
+    "Podría ser un gorro que hace ruido.",
+    "Podría ser una cartera vacía.",
+    "Podría ser un karaoke de villancicos.",
+    "Podría ser un delantal con frase.",
+    "Podría ser una planta de plástico.",
+    "Podría ser un paraguas que no abre.",
+    "Podría ser un reno que canta.",
+    "Podría ser una cobija que suelta pelusa.",
+    "Podría ser un set de copas que no combinan.",
+    "Podría ser un perfume que huele a abuela.",
+    "Podría ser una máscara de Santa.",
+    "Podría ser unos aretes que pesan.",
+    "Podría ser un cinturón que no cierra.",
+    "Podría ser una almohada con forma de gato.",
+    "Podría ser un rompecabezas sin una pieza.",
+    "Podría ser un termo que no conserva el calor.",
+    "Podría ser un trapo de cocina bordado.",
+    "Podría ser unas pantuflas de tigre.",
+    "Podría ser un cuadro de un payaso triste.",
+    "Podría ser una agenda del año pasado.",
+    "Podría ser un juego de mesa sin instrucciones.",
+    "Podría ser una peluca.",
+    "Podría ser un adorno que nadie quiere."
   ]
 };
 

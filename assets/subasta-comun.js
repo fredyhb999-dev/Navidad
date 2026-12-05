@@ -6,6 +6,10 @@ function sbNombres(s) {
   return Object.keys((s && s.cartera) || {});
 }
 
+function sbFrase() {
+  return SUB.frases[Math.floor(Math.random() * SUB.frases.length)];
+}
+
 function sbRegalos(s, nombre) {
   return Object.values((s && s.lotes) || {}).filter(l => l.dueno === nombre);
 }
@@ -40,8 +44,12 @@ function sbEstadoInicial(E, GENTE, VOTOS) {
   const bajos = porPuntos.slice(0, 2);
 
   const lotes = {};
-  SUB.lotes.forEach(l => { lotes[l.id] = { ...l, tipo: "subasta", dueno: null, abierto: false, ganado: 0 }; });
-  SUB.cajas.forEach(l => { lotes[l.id] = { ...l, tipo: "catafixia", dueno: null, abierto: false, ganado: 0 }; });
+  SUB.lotes.forEach(l => {
+    lotes[l.id] = { ...l, tipo: "subasta", dueno: null, abierto: false, ganado: 0, pista: sbFrase(), contenido: sbFrase() };
+  });
+  SUB.cajas.forEach(l => {
+    lotes[l.id] = { ...l, tipo: "catafixia", dueno: null, abierto: false, ganado: 0, pista: sbFrase(), contenido: sbFrase() };
+  });
 
   const cartas = {};
   let seq = 0;
@@ -146,7 +154,7 @@ function sbCatafixia(store, nombre, cajaId) {
       if (!caja || caja.tipo !== "catafixia" || caja.dueno) return null;
       const lotes = {
         ...s.lotes,
-        [s.loteActual]: { ...lote, dueno: null, tipo: "catafixia", abierto: false, ganado: 0 },
+        [s.loteActual]: { ...lote, dueno: null, tipo: "catafixia", abierto: false, ganado: 0, pista: sbFrase(), contenido: sbFrase() },
         [cajaId]: { ...caja, dueno: nombre, abierto: true, ganado: s.ronda }
       };
       return { fase: "abierta", loteActual: cajaId, lotes, catafixia: { eleccion: "cambio", caja: cajaId } };
@@ -334,8 +342,12 @@ function sbIniciarRonda(store) {
     const orden = (s.orden || []).slice();
     if (!orden.length) return null;
     const lote = orden.shift();
+    const lotes = {
+      ...s.lotes,
+      [lote]: { ...s.lotes[lote], pista: sbFrase(), contenido: sbFrase() }
+    };
     return {
-      fase: "puja", ronda: (s.ronda || 0) + 1, loteActual: lote, orden,
+      fase: "puja", ronda: (s.ronda || 0) + 1, loteActual: lote, orden, lotes,
       pujas: {}, pujasAbiertas: true, ganador: null, empate: null,
       catafixia: null, golpeManual: false, ultimo: null
     };

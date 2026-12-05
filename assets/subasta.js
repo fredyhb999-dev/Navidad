@@ -269,6 +269,7 @@ function panelLotes() {
   return `
     <section class="panel wide">
       <h2>Los 15 regalos <span>10 subasta · 5 catafixia</span></h2>
+      <p class="lead">La app solo lleva el número de lote. El contenido real lo tienes tú, en tu lista; aquí solo se ve la frase de «podría ser».</p>
       <div class="tablewrap">
         <table class="tabla">
           <thead><tr><th>Lote</th><th>Tipo</th><th>Dueño</th><th>Contenido</th></tr></thead>
