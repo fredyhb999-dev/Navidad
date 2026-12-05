@@ -447,7 +447,7 @@ function cabeza(sub) {
       <span class="live${E.fase === "pausa" ? " paused" : ""}">${E.fase === "pausa" ? "En pausa" : "En juego"}</span>
     </p>
     ${esRondaDeVoto(ronda()) && !inicioRevelado(E, E.ronda)
-      ? `<div class="clock voto"><b>Votación</b><span>sin prisa</span></div>`
+      ? `<div class="clock voto"><b>Votación</b></div>`
       : `<div class="clock"><b id="reloj">${fmtReloj(restanteRonda(E))}</b><span>restante</span></div>`}`;
 }
 

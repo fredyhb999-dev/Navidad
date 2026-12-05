@@ -136,7 +136,7 @@ function cabecera() {
       </div>
       <div class="admin-clock">
         ${esRondaDeVoto(rondaDe(E, E.ronda)) && !inicioRevelado(E, E.ronda)
-          ? `<b class="voto">Votación</b><span>sin prisa</span>`
+          ? `<b class="voto">Votación</b>`
           : `<b id="relojAdmin">${fmtReloj(restanteRonda(E))}</b>
              <span>${E.fase === "jugando" ? "Corriendo" : E.fase === "pausa" ? "En pausa" : "Reloj"}</span>`}
       </div>
