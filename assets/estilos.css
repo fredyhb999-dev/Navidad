@@ -677,3 +677,54 @@ body.tv .tv-der{background:rgba(0,0,0,.3)}
 .letter .titulos li{background:rgba(0,0,0,.24);color:var(--gold-2)}
 .letter .titulos-ganados{margin:14px 0 0;padding:12px 14px;border-radius:10px;background:rgba(216,168,78,.16);border:1px solid rgba(216,168,78,.4);color:var(--gold-2);font-size:.84rem;font-weight:700}
 
+/* ============================================================
+   Subasta · consola, tele y celular
+   ============================================================ */
+
+.sub-tv{
+  display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(20px,4vw,60px);
+  align-items:center;min-height:100vh;padding:clamp(20px,4vh,50px) clamp(20px,5vw,80px);
+}
+.modo-tv .topbar,.modo-tv footer{display:none}
+.modo-tv main{max-width:none;padding:0}
+.modo-tv .snow{opacity:.8}
+
+.sub-kicker{font-size:clamp(.7rem,1.1vw,.9rem);letter-spacing:.24em;text-transform:uppercase;color:var(--gold-2);font-weight:800}
+.sub-izq h1{font-family:Fraunces,serif;font-size:clamp(2rem,5.2vw,4.6rem);line-height:1;margin:10px 0 12px;color:var(--cream)}
+.sub-pie{font-size:clamp(.95rem,1.5vw,1.3rem);color:rgba(246,236,217,.75);margin:0}
+.sub-nota{font-size:clamp(.85rem,1.2vw,1.05rem);color:rgba(246,236,217,.5);margin-top:18px}
+.sub-cuenta{display:flex;align-items:baseline;gap:14px;margin-top:22px}
+.sub-cuenta b{font-family:Fraunces,serif;font-size:clamp(2.6rem,5vw,4.6rem);line-height:1;color:var(--gold-2)}
+.sub-cuenta span{font-size:clamp(.9rem,1.4vw,1.2rem);color:rgba(246,236,217,.7)}
+.sub-regalo{font-family:Fraunces,serif;font-size:clamp(1.6rem,3.4vw,2.8rem);color:var(--gold-2);margin-top:14px}
+.sub-carta{display:flex;flex-direction:column;gap:4px;margin-top:14px;padding:12px 16px;border-left:4px solid var(--gold);background:rgba(0,0,0,.25);border-radius:0 10px 10px 0}
+.sub-carta b{font-family:Fraunces,serif;font-size:clamp(1.1rem,2.2vw,1.6rem);color:var(--gold-2)}
+.sub-carta span{font-size:clamp(.85rem,1.3vw,1.05rem);color:var(--cream)}
+.sub-carta em{font-style:normal;font-size:clamp(.75rem,1.1vw,.95rem);color:rgba(246,236,217,.55)}
+
+.sub-der{background:rgba(0,0,0,.28);border:1px solid rgba(216,168,78,.22);border-radius:18px;padding:clamp(14px,2vw,24px);max-height:82vh;overflow:auto}
+.sub-panel h2{font-family:Fraunces,serif;font-size:1.05rem;margin:0 0 10px;color:var(--gold-2);display:flex;justify-content:space-between;gap:10px}
+.sub-panel h2 span{font-family:"Nunito Sans",sans-serif;font-size:.58rem;letter-spacing:.12em;color:rgba(246,236,217,.45)}
+.sub-panel ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.sub-panel li{display:grid;grid-template-columns:1fr auto 34px;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.04);font-size:clamp(.75rem,1.1vw,.95rem)}
+.sub-panel li .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub-panel li .sc{font-family:ui-monospace,monospace;color:rgba(246,236,217,.65);font-size:.8em}
+.sub-panel li .rg{text-align:center;color:var(--gold-2);font-weight:800;font-size:.8em}
+.sub-final{margin-top:16px;display:flex;flex-direction:column;gap:12px;font-size:.82rem}
+.sub-final b{display:block;color:var(--gold-2);margin-bottom:3px}
+.sub-final span{display:block;color:rgba(246,236,217,.7)}
+
+.puja-carta{padding:12px 0;border-top:1px dashed rgba(246,236,217,.18)}
+.puja-carta:first-of-type{border-top:0}
+.puja-carta b{display:block;font-family:Fraunces,serif;font-size:1.05rem;color:var(--gold-2)}
+.puja-carta p{margin:4px 0;font-size:.84rem;color:rgba(246,236,217,.85)}
+.puja-carta select{width:100%;margin-top:8px;padding:10px;border-radius:9px;border:1px solid rgba(216,168,78,.35);background:#0a241d;color:var(--cream);font:inherit;font-size:.82rem}
+.puja-carta .controls{gap:8px}
+.puja-carta .seal.small{width:auto;margin-top:10px}
+
+@media (max-width:900px){
+  .sub-tv{grid-template-columns:1fr;align-items:start;min-height:auto}
+  .sub-der{max-height:none}
+}
+
+

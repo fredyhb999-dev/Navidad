@@ -20,7 +20,8 @@ const COL = {
   gente: "nv_gente",
   misiones: "nv_misiones",
   eventos: "nv_eventos",
-  votos: "nv_votos"
+  votos: "nv_votos",
+  subasta: "nv_subasta"
 };
 
 /* ---------- adaptador de demostración ---------- */
@@ -28,7 +29,7 @@ const COL = {
 function crearStoreDemo() {
   const P = "nv_demo:";
   const canal = "BroadcastChannel" in window ? new BroadcastChannel("nv_demo") : null;
-  const oyentes = { estado: [], contenido: [], gente: [], misiones: [], eventos: [], votos: [] };
+  const oyentes = { estado: [], contenido: [], gente: [], misiones: [], eventos: [], votos: [], subasta: [] };
 
   const leer = (k, porDefecto) => {
     try {
@@ -48,7 +49,8 @@ function crearStoreDemo() {
       gente: ["gente", leer("gente", {})],
       misiones: ["misiones", leer("misiones", {})],
       eventos: ["eventos", leer("eventos", [])],
-      votos: ["votos", leer("votos", {})]
+      votos: ["votos", leer("votos", {})],
+      subasta: ["subasta", (leer("subasta", {}) || {}).principal || null]
     }[k];
     if (mapa) oyentes[mapa[0]].forEach(cb => cb(mapa[1]));
   };
@@ -65,7 +67,8 @@ function crearStoreDemo() {
       gente: () => leer("gente", {}),
       misiones: () => leer("misiones", {}),
       eventos: () => leer("eventos", []),
-      votos: () => leer("votos", {})
+      votos: () => leer("votos", {}),
+      subasta: () => (leer("subasta", {}) || {}).principal || null
     }[tipo]();
     setTimeout(() => cb(inicial), 0);
     return () => { oyentes[tipo] = oyentes[tipo].filter(x => x !== cb); };
@@ -109,6 +112,7 @@ function crearStoreDemo() {
     misiones: (cb) => suscribir("misiones", cb),
     eventos: (cb) => suscribir("eventos", cb),
     votos: (cb) => suscribir("votos", cb),
+    subasta: (cb) => suscribir("subasta", cb),
 
     async setEstado(patch) {
       const actual = leer("estado", {});
@@ -180,6 +184,7 @@ function crearStoreFire() {
     misiones: leerCol(COL.misiones),
     eventos: leerCol(COL.eventos),
     votos: leerCol(COL.votos),
+    subasta: objDoc(COL.subasta, "principal"),
 
     setEstado(patch) {
       return db.collection(COL.estado).doc("principal").set(patch, { merge: true });

@@ -251,6 +251,7 @@ function vistaFinal() {
         </table>
         ${panelTitulosFinal()}
         <div class="controls" style="margin-top:14px">
+          <a class="btn gold" href="subasta.html" target="_blank" rel="noopener" style="text-decoration:none">Ir a la subasta</a>
           <button class="btn" id="reiniciarFinal">Volver a jugar (conserva puntos)</button>
           <button class="btn gold" id="nuevaPartida">Nueva partida (borra puntos)</button>
           <button class="btn danger" id="volverLobby">Volver al inicio sin borrar</button>
