@@ -20,7 +20,7 @@ function urlBase() {
   const limpio = location.href.split(/[?#]/)[0];
   return limpio.replace(/[^/]*$/, "");
 }
-function urlPuja() { return urlBase() + "puja.html"; }
+function urlCambio() { return urlBase() + "invertir.html" + (modoDemo() ? "?demo=1" : ""); }
 function urlTV() { return urlBase() + "subasta.html?tv=1"; }
 function urlMandoSub() { return urlBase() + "mando-subasta.html"; }
 
@@ -259,16 +259,16 @@ function panelLotes() {
 }
 
 function panelAccesos() {
-  const url = urlPuja();
+  const url = urlCambio();
   const svg = qrSvg(url);
   return `
     <section class="panel">
-      <h2>Celulares <span>Puja</span></h2>
+      <h2>Celulares <span>Entrada</span></h2>
       <div class="qrwrap">
         ${svg ? `<div class="qr" style="width:110px;height:110px">${svg}</div>` : ""}
         <div class="qrtext">
-          <b>Escanea para pujar</b>
-          Cada invitado entra con su nombre.
+          <b>Escanea y empieza</b>
+          Primero verás el cambio de tus puntos a SnowCoins.
           <div class="qrurl">${esc(url)}</div>
         </div>
       </div>
@@ -300,7 +300,7 @@ function panelMandoSub() {
 }
 
 function panelAccesosMini() {
-  return `<p class="micro" style="margin-top:12px">Celulares: ${esc(urlPuja())} · Tele: ${esc(urlTV())}</p>`;
+  return `<p class="micro" style="margin-top:12px">Celulares: ${esc(urlCambio())} · Tele: ${esc(urlTV())}</p>`;
 }
 
 /* ============================ TELE ============================ */
@@ -314,10 +314,10 @@ function vistaTV() {
   let centro = "";
 
   if (S.fase === "lobby") {
-    const svg = qrSvg(urlPuja());
+    const svg = qrSvg(urlCambio());
     centro = `
       <div class="sub-kicker">Subasta de la noche</div>
-      <h1>Escanéenlo y pujen</h1>
+      <h1>Escanéenlo y empiecen</h1>
       ${svg ? `<div class="qr-grande" style="margin:16px 0">${svg}</div>` : ""}
       <p class="sub-pie">El organizador dará la señal.</p>`;
   } else if (S.fase === "puja" && lote) {

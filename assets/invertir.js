@@ -36,6 +36,8 @@ function puntosDe(nombre) {
   return Object.values(d.puntos || {}).reduce((t, v) => t + (Number(v) || 0), 0);
 }
 
+/* La cartera se fija una sola vez al preparar la subasta.
+   Esta pantalla solo lee: vender no suma ni acumula SnowCoins. */
 function scDe(nombre) {
   if (S && S.cartera && Object.prototype.hasOwnProperty.call(S.cartera, nombre)) {
     return Number(S.cartera[nombre]) || 0;
@@ -169,6 +171,7 @@ function venderPuntos() {
   b.disabled = true;
   b.innerHTML = `<span class="inv-girando" aria-hidden="true"></span> Vendiendo…`;
   try { navigator.vibrate && navigator.vibrate([70, 40, 110]); } catch (e) {}
+  // Solo cambia la vista. La cartera de la subasta no se toca ni se duplica.
   setTimeout(() => { vendido = true; pintar(); }, 850);
 }
 

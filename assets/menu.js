@@ -127,8 +127,8 @@ function grupos() {
       items: [
         { titulo: "Carta del invitado", etiqueta: "Celular", simbolo: "✉", pagina: "index.html", qr: true,
           texto: "Cada quien elige su nombre una vez y juega la misión desde su teléfono." },
-        { titulo: "Puja", etiqueta: "Celular", simbolo: "🔨", pagina: "puja.html", qr: true,
-          texto: "Cada invitado puja por los lotes y usa sus cartas en secreto." }
+        { titulo: "Puja", etiqueta: "Celular", simbolo: "🔨", pagina: "puja.html", qr: true, qrPagina: "invertir.html",
+          texto: "Cada invitado cambia sus puntos a SnowCoins y después puja por los lotes." }
       ]
     },
     {
@@ -158,7 +158,8 @@ function grupos() {
 
 function tarjeta(item) {
   const url = enlace(item.pagina, item.extra);
-  const svg = item.qr ? qrSvg(url) : "";
+  const urlQR = item.qrPagina ? enlace(item.qrPagina) : url;
+  const svg = item.qr ? qrSvg(urlQR) : "";
   return `
     <article class="menu-card">
       <div class="menu-card-head">
@@ -175,7 +176,7 @@ function tarjeta(item) {
           <details class="menu-qr">
             <summary>Ver QR</summary>
             <div class="qr">${svg}</div>
-            <div class="qrurl">${esc(url)}</div>
+            <div class="qrurl">${esc(urlQR)}</div>
           </details>` : ""}
       </div>
     </article>`;
