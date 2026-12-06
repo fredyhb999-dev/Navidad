@@ -233,14 +233,16 @@ function vistaFinal() {
     <div class="grid">
       <section class="panel wide">
         <h2>Fin de la partida <span>Resultados</span></h2>
-        <table class="tabla">
-          <thead><tr><th>#</th><th>Invitado</th><th>Búsquedas</th><th>Misiones</th><th>Atrapó</th><th>Títulos</th><th>Total</th></tr></thead>
-          <tbody>${filas.map((f, i) => {
-            const d = desglosePuntos(GENTE[claveGente(f.nombre)]);
-            const titulos = titulosDe(f.nombre, E, VOTOS);
-            return `<tr><td>${i + 1}</td><td>${esc(f.nombre)}</td><td>${d.busqueda}</td><td>${d.mision}</td><td>${d.atrapado}</td><td>${titulos.length || "—"}</td><td><b>${f.puntos}</b></td></tr>`;
-          }).join("")}</tbody>
-        </table>
+        <div class="tablewrap">
+          <table class="tabla">
+            <thead><tr><th>#</th><th>Invitado</th><th>Búsquedas</th><th>Misiones</th><th>Atrapó</th><th>Títulos</th><th>Total</th></tr></thead>
+            <tbody>${filas.map((f, i) => {
+              const d = desglosePuntos(GENTE[claveGente(f.nombre)]);
+              const titulos = titulosDe(f.nombre, E, VOTOS);
+              return `<tr><td>${i + 1}</td><td>${esc(f.nombre)}</td><td>${d.busqueda}</td><td>${d.mision}</td><td>${d.atrapado}</td><td>${titulos.length || "—"}</td><td><b>${f.puntos}</b></td></tr>`;
+            }).join("")}</tbody>
+          </table>
+        </div>
         ${panelTitulosFinal()}
         <div class="controls" style="margin-top:14px">
           <a class="btn gold" href="${urlSubasta()}" target="_blank" rel="noopener" style="text-decoration:none">Ir a la subasta</a>

@@ -703,14 +703,14 @@ body.tv .tv-der{background:rgba(0,0,0,.3)}
 .sub-carta em{font-style:normal;font-size:clamp(.75rem,1.1vw,.95rem);color:rgba(246,236,217,.55)}
 
 .sub-der{background:rgba(0,0,0,.28);border:1px solid rgba(216,168,78,.22);border-radius:18px;padding:clamp(14px,2vw,24px);max-height:82vh;overflow:auto}
-.sub-panel h2{font-family:Fraunces,serif;font-size:1.05rem;margin:0 0 10px;color:var(--gold-2);display:flex;justify-content:space-between;gap:10px}
+.sub-panel h2{font-family:Fraunces,serif;font-size:1.05rem;margin:0 0 10px;color:var(--gold-2);display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 .sub-panel h2 span{font-family:"Nunito Sans",sans-serif;font-size:.58rem;letter-spacing:.12em;color:rgba(246,236,217,.45)}
 .sub-panel ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 .sub-panel li{display:grid;grid-template-columns:1fr auto 34px;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.04);font-size:clamp(.75rem,1.1vw,.95rem)}
 .sub-panel li .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sub-panel li .sc{font-family:ui-monospace,monospace;color:rgba(246,236,217,.65);font-size:.8em}
 .sub-panel li .rg{text-align:center;color:var(--gold-2);font-weight:800;font-size:.8em}
-.sub-final{margin-top:16px;display:flex;flex-direction:column;gap:12px;font-size:.82rem}
+.sub-final{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;font-size:.82rem}
 .sub-final b{display:block;color:var(--gold-2);margin-bottom:3px}
 .sub-final span{display:block;color:rgba(246,236,217,.7)}
 
@@ -723,8 +723,10 @@ body.tv .tv-der{background:rgba(0,0,0,.3)}
 .puja-carta .seal.small{width:auto;margin-top:10px}
 
 @media (max-width:900px){
-  .sub-tv{grid-template-columns:1fr;align-items:start;min-height:auto}
+  .sub-tv{grid-template-columns:1fr;grid-auto-rows:max-content;align-items:start;min-height:auto;gap:18px}
   .sub-der{max-height:none}
+  .modo-tv main{height:auto;min-height:calc(100vh - 46px)}
+  .modo-tv .sub-tv{align-items:start}
 }
 
 

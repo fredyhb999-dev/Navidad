@@ -256,3 +256,22 @@ function pintarErrorBase(pantalla, detalle) {
     </section>`;
   pantalla.ocultarCarga?.();
 }
+
+/* ---------- modo de prueba ---------- */
+
+/* En modo de prueba, los enlaces internos de la barra conservan ?demo=1. */
+function conservarDemo() {
+  if (!modoDemo()) return;
+  document.querySelectorAll(".topbar a.chip[href]").forEach(a => {
+    const href = a.getAttribute("href");
+    if (!href || /^(https?:|mailto:|#)/i.test(href)) return;
+    if (/[?&]demo=1(?:&|$)/.test(href)) return;
+    a.setAttribute("href", href + (href.includes("?") ? "&" : "?") + "demo=1");
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", conservarDemo);
+} else {
+  conservarDemo();
+}

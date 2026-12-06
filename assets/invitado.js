@@ -117,8 +117,15 @@ function marcarVisto() {
 
 /* ---------- pintura ---------- */
 
+function actualizarBadge() {
+  const b = document.querySelector(".topbar .badge");
+  if (!b) return;
+  b.textContent = E && E.fase === "final" ? "Misión terminada" : "Mi carta";
+}
+
 function pintar() {
   if (!store) return;
+  actualizarBadge();
 
   let html;
   if (portada) {
@@ -135,7 +142,7 @@ function pintar() {
   }
 
   if (html !== ultimoHtml) {
-    const y = esRondaDeVoto(rondaDe(E, E.ronda)) ? window.scrollY : 0;
+    const y = E && esRondaDeVoto(rondaDe(E, E.ronda)) ? window.scrollY : 0;
     app().innerHTML = html;
     ultimoHtml = html;
     enlazar();
