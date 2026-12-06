@@ -8,6 +8,7 @@ let GENTE = {};
 let S = null;
 let yo = null;
 let vendido = false;
+let sinEstado = false;
 let ultimoHtml = "";
 let detenerGrafica = null;
 
@@ -131,7 +132,7 @@ function vistaRecibo(puntos, sc) {
 }
 
 function vista() {
-  if (!E) return pantallaCargando();
+  if (!E) return sinEstado ? pantallaEspera() : pantallaCargando();
   if (yo && !nombres().includes(yo)) yo = null;
   if (!nombres().length) return pantallaEspera();
   if (!yo) return pantallaNombre();
@@ -374,6 +375,11 @@ async function iniciar() {
   });
 
   setTimeout(pintar, 1600);
+  setTimeout(() => {
+    if (E) return;
+    sinEstado = true;
+    pintar();
+  }, 2500);
 }
 
 /* Si la subasta ya está en marcha, el cambio no tiene nada que hacer. */

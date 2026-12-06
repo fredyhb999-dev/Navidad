@@ -41,7 +41,7 @@ async function iniciar() {
     }
   }, 2000);
   setInterval(() => {
-    if (esRondaDeVoto(rondaDe(E, E.ronda))) pintar();
+    if (E && esRondaDeVoto(rondaDe(E, E.ronda))) pintar();
   }, 500);
 }
 

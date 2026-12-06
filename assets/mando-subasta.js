@@ -146,8 +146,8 @@ function bloqueCartas(activas) {
 
       <div class="mando-carta-detalle">
         <p class="micro">Asignar una carta nueva</p>
-        <select id="nuevoDueno">${sbNombres(S).map(nm => `<option>${esc(nm)}</option>`).join("")}</select>
-        <select id="nuevaClave">
+        <select id="nuevoDueno" aria-label="A quién se le asigna la carta">${sbNombres(S).map(nm => `<option>${esc(nm)}</option>`).join("")}</select>
+        <select id="nuevaClave" aria-label="Carta que se asigna">
           ${Object.entries(SUB.cartas).filter(([k]) => k !== "vale").map(([k, v]) => `<option value="${k}">${esc(v.nombre)} (${v.tipo})</option>`).join("")}
         </select>
         <button class="mando-btn wide" id="btnEnviar" type="button">Enviar carta</button>

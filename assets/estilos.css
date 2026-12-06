@@ -260,7 +260,8 @@ footer{position:relative;z-index:1;text-align:center;font-size:.68rem;letter-spa
 @media (max-width:520px){
   .topbar{padding:12px 14px}
   .brand small{display:none}
-  .switch{order:3;width:100%}
+  .switch{order:3;width:100%;flex-wrap:wrap;gap:4px;border-radius:18px}
+  .switch .chip{flex:1 1 auto;text-align:center}
   .switch button{flex:1;font-size:.76rem;padding:8px 6px}
   .badge{display:none}
   main{padding:14px 12px 40px}
@@ -448,7 +449,7 @@ body.tv .tv-der{background:rgba(0,0,0,.3)}
 .tv-final{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 6vw}
 .tv-final h1{font-family:Fraunces,serif;font-size:clamp(2.2rem,5vw,4.4rem);margin:0 0 6px;color:var(--gold-2)}
 .tv-final p{font-size:clamp(1rem,1.8vw,1.5rem);color:rgba(246,236,217,.7);margin:0 0 26px}
-.tv-final ol{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;width:min(92vw,720px)}
+.tv-final ol{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;width:min(100%,720px)}
 .tv-final li{display:flex;align-items:center;gap:14px;padding:10px 18px;border-radius:12px;background:rgba(255,255,255,.04);font-size:clamp(1rem,1.7vw,1.3rem)}
 .tv-final li .p{width:34px;text-align:right;font-size:.7rem;color:rgba(246,236,217,.4);font-weight:800}
 .tv-final li .n{flex:1;text-align:left}
