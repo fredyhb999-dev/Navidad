@@ -310,7 +310,7 @@ function panelAccesosMini() {
 
 function vistaTV() {
   if (!S || !S.fase) {
-    return `<div class="sub-tv"><div class="sub-izq"><div class="sub-kicker">Subasta</div><h1>La subasta está por comenzar</h1><p>Esperen la señal del organizador.</p></div></div>`;
+    return `<div class="tv-marco">${cabeceraTV()}<div class="sub-tv"><div class="sub-izq"><div class="sub-kicker">Subasta</div><h1>La subasta está por comenzar</h1><p class="sub-pie">Esperen la señal del organizador.</p></div></div></div>`;
   }
 
   const lote = S.loteActual ? S.lotes[S.loteActual] : null;
@@ -372,17 +372,34 @@ function vistaTV() {
   }).join("");
 
   return `
-    <div class="sub-tv">
-      <div class="sub-izq">${centro}</div>
-      <aside class="sub-der">
-        <div class="sub-panel">
-          <h2>Carteras <span>REGALOS</span></h2>
-          <ul>${carteras}</ul>
+    <div class="tv-marco">
+      ${cabeceraTV()}
+      <div class="sub-tv">
+        <div class="sub-izq">${centro}</div>
+        <aside class="sub-der">
+          <div class="sub-panel">
+            <h2>Carteras <span>REGALOS</span></h2>
+            <ul>${carteras}</ul>
+          </div>
+          ${S.fase === "final" ? `<div class="sub-panel sub-final">
+            ${sbNombres(S).map(n => `<div><b>${esc(n)}</b>${sbRegalos(S, n).map(l => `<span>${esc(l.nombre)}: ${esc(l.contenido)}</span>`).join("")}</div>`).join("")}
+          </div>` : ""}
+        </aside>
+      </div>
+    </div>`;
+}
+
+function cabeceraTV() {
+  return `
+    <div class="tv-top">
+      <div class="marca">
+        <span class="brand-mark" aria-hidden="true">★</span>
+        <div>
+          <b>Misión Secreta</b>
+          <small>Nochebuena · subasta</small>
         </div>
-        ${S.fase === "final" ? `<div class="sub-panel sub-final">
-          ${sbNombres(S).map(n => `<div><b>${esc(n)}</b>${sbRegalos(S, n).map(l => `<span>${esc(l.nombre)}: ${esc(l.contenido)}</span>`).join("")}</div>`).join("")}
-        </div>` : ""}
-      </aside>
+      </div>
+      <div class="pill search">Subasta</div>
     </div>`;
 }
 
