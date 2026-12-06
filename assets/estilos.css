@@ -888,3 +888,223 @@ select option{background-color:#fffdf7;color:#2a1b14}
   .menu-pill{min-width:0;flex:1 1 100%}
   .menu-next b{font-size:1.12rem}
 }
+
+/* ============================================================
+   SnowCoin Exchange
+   ============================================================ */
+
+.inv-cuerpo{
+  background:
+    radial-gradient(900px 520px at 50% -12%,rgba(58,132,196,.30),transparent 62%),
+    radial-gradient(700px 480px at 100% 18%,rgba(216,168,78,.13),transparent 58%),
+    linear-gradient(165deg,#031521,#062536 48%,#041a2a);
+}
+.inv-cuerpo::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:
+    radial-gradient(1.5px 1.5px at 18% 12%,rgba(255,255,255,.55),transparent 60%),
+    radial-gradient(1px 1px at 72% 8%,rgba(255,255,255,.45),transparent 60%),
+    radial-gradient(1.5px 1.5px at 44% 38%,rgba(255,255,255,.35),transparent 60%),
+    radial-gradient(1px 1px at 88% 52%,rgba(255,255,255,.4),transparent 60%),
+    radial-gradient(1px 1px at 12% 74%,rgba(255,255,255,.35),transparent 60%),
+    radial-gradient(1.5px 1.5px at 62% 88%,rgba(255,255,255,.4),transparent 60%);
+  background-size:240px 240px,300px 300px,360px 360px,420px 420px,480px 480px,520px 520px;
+}
+.inv-main{
+  position:relative;z-index:1;max-width:440px;margin:0 auto;
+  padding:20px 16px 34px;
+}
+.inv-hero{display:flex;align-items:center;gap:14px;margin:2px 0 18px}
+.inv-promo{
+  flex:0 0 auto;width:98px;height:98px;border-radius:20px;object-fit:cover;
+  border:1px solid rgba(216,168,78,.55);
+  box-shadow:0 12px 30px rgba(0,0,0,.4),0 0 0 5px rgba(216,168,78,.07);
+}
+.inv-kicker{
+  font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;
+  font-weight:800;color:var(--gold-2);
+}
+.inv-hero h1{
+  font-family:Fraunces,serif;font-size:clamp(1.45rem,5vw,1.75rem);
+  line-height:1.02;margin:5px 0;color:var(--cream);
+}
+.inv-hero h1 em{font-style:italic;color:var(--gold-2)}
+.inv-hero p{margin:0;font-size:.72rem;line-height:1.35;color:rgba(246,236,217,.58)}
+
+.inv-mercado{
+  position:relative;padding:14px 14px 8px;border-radius:18px;overflow:hidden;
+  border:1px solid rgba(216,168,78,.22);
+  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(0,0,0,.18));
+  box-shadow:0 18px 44px rgba(0,0,0,.28);
+}
+.inv-mercado::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 30%);
+}
+.inv-mercado.vendido{border-color:rgba(111,224,177,.35)}
+.inv-live{
+  position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;
+  font-size:.55rem;letter-spacing:.13em;text-transform:uppercase;
+  font-weight:800;color:rgba(246,236,217,.5);margin-bottom:8px;
+}
+.inv-live i{
+  width:6px;height:6px;border-radius:50%;background:#6fe0b1;
+  box-shadow:0 0 0 4px rgba(111,224,177,.12);
+  animation:invPulso 1.8s ease-in-out infinite;
+}
+.inv-precio{
+  position:relative;z-index:1;display:flex;align-items:flex-start;
+  justify-content:space-between;gap:10px;
+}
+.inv-par{
+  display:block;font-size:.56rem;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:800;color:rgba(246,236,217,.45);
+}
+.inv-precio b{
+  display:flex;align-items:baseline;gap:4px;margin-top:5px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:1.85rem;line-height:1;color:var(--cream);font-variant-numeric:tabular-nums;
+}
+.inv-precio b small{
+  font-family:"Nunito Sans",sans-serif;font-size:.62rem;letter-spacing:.12em;
+  color:var(--gold-2);font-weight:800;
+}
+.inv-delta{
+  margin-top:2px;padding:4px 8px;border-radius:999px;
+  font-size:.68rem;font-weight:800;white-space:nowrap;
+  color:#6fe0b1;background:rgba(111,224,177,.12);border:1px solid rgba(111,224,177,.3);
+}
+.inv-delta.down{color:#ff9b8c;background:rgba(255,120,100,.12);border-color:rgba(255,120,100,.3)}
+.inv-grafica{position:relative;height:170px;margin:8px -4px 0}
+.inv-grafica canvas{display:block;width:100%;height:100%}
+.inv-eje{
+  display:flex;justify-content:space-between;
+  font-size:.54rem;letter-spacing:.08em;text-transform:uppercase;
+  color:rgba(246,236,217,.32);padding:0 2px;
+}
+
+.inv-posicion{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;
+  margin-top:14px;padding:13px 14px;border-radius:16px;
+  background:linear-gradient(135deg,rgba(216,168,78,.16),rgba(216,168,78,.04));
+  border:1px solid rgba(216,168,78,.35);
+  box-shadow:0 10px 26px rgba(0,0,0,.18);
+}
+.inv-coin{
+  width:52px;height:49px;object-fit:contain;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.35));
+  animation:invFlota 3.4s ease-in-out infinite;
+}
+.inv-rotulo{
+  display:block;font-size:.55rem;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:800;color:rgba(246,236,217,.5);
+}
+.inv-posicion h2{
+  font-family:Fraunces,serif;font-size:1.15rem;line-height:1.1;
+  margin:1px 0 0;color:var(--cream);
+}
+.inv-posicion p{margin:2px 0 0;font-size:.66rem;color:rgba(246,236,217,.55)}
+.inv-saldo{text-align:right}
+.inv-saldo b{
+  display:block;font-family:Fraunces,serif;font-size:clamp(1.2rem,4.8vw,1.5rem);
+  line-height:1;color:var(--gold-2);font-variant-numeric:tabular-nums;
+}
+.inv-saldo span{
+  display:block;margin-top:3px;font-size:.54rem;letter-spacing:.11em;
+  text-transform:uppercase;color:rgba(246,236,217,.5);
+}
+
+.inv-vender{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  width:100%;margin-top:16px;padding:16px 18px;border:0;border-radius:14px;
+  background:linear-gradient(135deg,var(--gold-2),var(--gold));
+  color:#2f1d05;font-weight:900;font-size:1.02rem;letter-spacing:.05em;
+  cursor:pointer;box-shadow:0 14px 30px rgba(216,168,78,.22);
+  transition:transform .15s ease,box-shadow .15s ease,opacity .15s ease;
+}
+.inv-vender:hover{transform:translateY(-1px);box-shadow:0 18px 34px rgba(216,168,78,.3)}
+.inv-vender:active{transform:translateY(1px)}
+.inv-vender:disabled{opacity:.7;cursor:wait}
+.inv-nota{
+  text-align:center;font-size:.64rem;line-height:1.4;
+  color:rgba(246,236,217,.42);margin:9px 0 0;
+}
+
+.inv-recibo{
+  margin-top:14px;padding:18px 16px;border-radius:18px;text-align:center;
+  background:radial-gradient(120% 100% at 50% 0%,rgba(111,224,177,.13),rgba(0,0,0,.16));
+  border:1px solid rgba(111,224,177,.35);
+  box-shadow:0 18px 40px rgba(0,0,0,.25);
+  animation:invEntra .35s ease;
+}
+.inv-check{
+  width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
+  margin:0 auto 9px;background:rgba(111,224,177,.15);
+  border:1px solid rgba(111,224,177,.45);color:#6fe0b1;
+  font-size:1.2rem;font-weight:900;
+}
+.inv-recibo h2{
+  font-family:Fraunces,serif;font-size:1.12rem;
+  margin:4px 0 0;color:var(--cream);
+}
+.inv-total{
+  font-family:Fraunces,serif;font-size:clamp(2rem,8vw,2.6rem);
+  line-height:1;color:var(--gold-2);margin:9px 0 2px;
+  font-variant-numeric:tabular-nums;
+}
+.inv-total span{
+  display:block;margin-top:4px;font-family:"Nunito Sans",sans-serif;
+  font-size:.62rem;letter-spacing:.13em;text-transform:uppercase;
+  color:rgba(246,236,217,.55);font-weight:800;
+}
+.inv-recibo p{margin:6px 0 14px;font-size:.76rem;color:rgba(246,236,217,.62)}
+.inv-aceptar{
+  display:block;padding:15px 18px;border-radius:13px;text-decoration:none;
+  font-weight:900;letter-spacing:.05em;color:#2f1d05;
+  background:linear-gradient(135deg,var(--gold-2),var(--gold));
+  box-shadow:0 12px 26px rgba(216,168,78,.2);
+}
+.inv-aceptar:hover{filter:brightness(1.04)}
+
+.inv-nombre,.inv-espera{
+  margin-top:6px;padding:18px;border-radius:18px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(216,168,78,.22);
+}
+.inv-nombre h2,.inv-espera h2{
+  font-family:Fraunces,serif;font-size:1.4rem;margin:6px 0 4px;color:var(--cream);
+}
+.inv-nombre p,.inv-espera p{margin:0;font-size:.78rem;line-height:1.45;color:rgba(246,236,217,.6)}
+.inv-nombre .nombres{margin-top:14px}
+.inv-nombre .nombres button{
+  background:rgba(0,0,0,.22);border-color:rgba(216,168,78,.28);color:var(--cream);
+}
+.inv-nombre .nombres button:hover{
+  background:rgba(216,168,78,.16);border-color:var(--gold);color:var(--gold-2);
+}
+.inv-espera{text-align:center}
+.inv-espera .aro{
+  width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+  margin:0 auto 10px;background:rgba(216,168,78,.14);
+  border:1px solid rgba(216,168,78,.4);color:var(--gold-2);font-size:1.2rem;
+}
+.inv-girando{
+  width:16px;height:16px;border-radius:50%;
+  border:2px solid rgba(47,29,5,.28);border-top-color:#2f1d05;
+  animation:girar .8s linear infinite;display:inline-block;
+}
+
+@keyframes invEntra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes invFlota{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes invPulso{
+  0%,100%{opacity:1;box-shadow:0 0 0 4px rgba(111,224,177,.12)}
+  50%{opacity:.55;box-shadow:0 0 0 6px rgba(111,224,177,.04)}
+}
+@media (max-width:360px){
+  .inv-main{padding:16px 12px 30px}
+  .inv-promo{width:84px;height:84px;border-radius:17px}
+  .inv-hero h1{font-size:1.35rem}
+  .inv-posicion{padding:12px;gap:8px}
+  .inv-coin{width:46px;height:43px}
+  .inv-saldo b{font-size:1.25rem}
+  .inv-grafica{height:155px}
+}
