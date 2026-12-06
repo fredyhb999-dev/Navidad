@@ -21,7 +21,7 @@ const SUB = {
     avaricia: {
       nombre: "Avaricia",
       tipo: "poder",
-      texto: "Le quita 516 SC a quien elija. La víctima recibe un Vale de regalo."
+      texto: "Le quita 516 SC a quien elija."
     },
     ira: {
       nombre: "Ira",

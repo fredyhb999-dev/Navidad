@@ -7,6 +7,7 @@ let S = null;
 let E = null;
 let yo = null;
 let ultimoHtml = "";
+let cartasAbiertas = false;
 
 const app = () => document.getElementById("app");
 
@@ -84,8 +85,16 @@ function pantalla() {
       </div>
       ${cuerpoFase()}
       ${regalos.length ? bloqueRegalos(regalos) : ""}
-      ${cartas.length ? bloqueCartas(cartas) : ""}
-    </article>`;
+    </article>
+    ${cartas.length ? `<button class="btn-cartas" id="btnCartas" type="button" title="Mis cartas" aria-label="Mis cartas">🃏<span>${cartas.length}</span></button>` : ""}
+    ${cartas.length && cartasAbiertas ? `
+      <div class="carta-modal" role="dialog" aria-label="Tus cartas">
+        <div class="carta-caja">
+          <div class="carta-cabeza"><b>Tus cartas</b><button id="cerrarCartas" type="button" aria-label="Cerrar">✕</button></div>
+          ${cartas.map(tarjetaCarta).join("")}
+          <p class="micro">Nadie más ve esto.</p>
+        </div>
+      </div>` : ""}`;
 }
 
 function cuerpoFase() {
@@ -186,14 +195,6 @@ function bloqueRegalos(regalos) {
     </div>`;
 }
 
-function bloqueCartas(cartas) {
-  return `
-    <div class="mission" style="margin-top:16px">
-      <div class="lab">★ Tus cartas secretas</div>
-      ${cartas.map(c => tarjetaCarta(c)).join("")}
-    </div>`;
-}
-
 function tarjetaCarta(c) {
   const d = SUB.cartas[c.clave] || { nombre: c.clave, texto: "", tipo: "poder" };
   const lista = d.tipo === "castigo" ? [] : sbObjetivos(S, c, yo);
@@ -254,8 +255,21 @@ function enlazar() {
     });
   });
 
-  const pujarBtn = document.getElementById("btnPujar");
-  if (pujarBtn) pujarBtn.addEventListener("click", async () => {
+  const btnCartas = document.getElementById("btnCartas");
+  if (btnCartas) btnCartas.addEventListener("click", () => {
+    cartasAbiertas = true;
+    ultimoHtml = "";
+    pintar();
+  });
+
+  const cerrarCartas = document.getElementById("cerrarCartas");
+  if (cerrarCartas) cerrarCartas.addEventListener("click", () => {
+    cartasAbiertas = false;
+    ultimoHtml = "";
+    pintar();
+  });
+
+  const pujarBtn = document.getElementById("btnPujar");  if (pujarBtn) pujarBtn.addEventListener("click", async () => {
     const v = Number(document.getElementById("miPuja").value);
     if (!v) { aviso("Escribe cuánto pujas."); return; }
     const res = await sbPujar(store, yo, v);

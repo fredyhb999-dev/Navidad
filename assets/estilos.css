@@ -728,3 +728,45 @@ body.tv .tv-der{background:rgba(0,0,0,.3)}
 }
 
 
+
+/* ============================================================
+   Carta secreta · icono flotante y panel
+   ============================================================ */
+
+.btn-cartas{
+  position:fixed;right:18px;bottom:18px;z-index:60;
+  width:62px;height:62px;border-radius:50%;border:2px solid rgba(216,168,78,.8);
+  background:radial-gradient(circle at 35% 30%,#f6dba0,#d8a84e 58%,#a8752a);
+  color:#2f1d05;font-size:1.7rem;display:grid;place-items:center;cursor:pointer;
+  box-shadow:0 10px 24px rgba(0,0,0,.4),0 0 0 0 rgba(216,168,78,.55);
+  animation:cartaLlama 2.4s ease-in-out infinite;
+  -webkit-tap-highlight-color:transparent;
+}
+.btn-cartas span{
+  position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 6px;
+  border-radius:999px;background:var(--wine);color:var(--cream);
+  font-size:.72rem;font-weight:800;display:grid;place-items:center;
+  border:2px solid var(--paper);font-family:"Nunito Sans",sans-serif;
+}
+@keyframes cartaLlama{
+  0%,100%{transform:scale(1) rotate(-5deg);box-shadow:0 10px 24px rgba(0,0,0,.4),0 0 0 0 rgba(216,168,78,.55)}
+  45%{transform:scale(1.09) rotate(5deg)}
+  60%{transform:scale(1.02) rotate(-2deg);box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 0 16px rgba(216,168,78,0)}
+}
+@media (prefers-reduced-motion:reduce){.btn-cartas{animation:none}}
+
+.carta-modal{
+  position:fixed;inset:0;z-index:70;background:rgba(4,20,14,.74);
+  display:flex;align-items:flex-end;justify-content:center;padding:16px;
+  backdrop-filter:blur(4px);
+}
+.carta-caja{
+  width:min(100%,460px);max-height:82vh;overflow:auto;
+  background:linear-gradient(180deg,#0b2b22,#071e18);
+  border:1px solid rgba(216,168,78,.4);border-radius:16px;
+  padding:16px 16px 18px;box-shadow:0 20px 50px rgba(0,0,0,.55);
+}
+.carta-cabeza{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.carta-cabeza b{font-family:Fraunces,serif;color:var(--gold-2);font-size:1.1rem}
+.carta-cabeza button{border:0;background:transparent;color:rgba(246,236,217,.7);font-size:1.2rem;cursor:pointer;padding:4px 8px}
+.carta-caja .micro{color:rgba(246,236,217,.5)}
