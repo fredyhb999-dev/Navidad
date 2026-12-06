@@ -13,6 +13,7 @@ let pestana = "juego";
 let ultimoHtml = "";
 let ultimoAviso = null;
 let ordenarTimer = null;
+const datosListos = { estado: false, gente: false, votos: false };
 
 const app = () => document.getElementById("app");
 
@@ -22,9 +23,14 @@ function urlBase() {
   const limpio = location.href.split(/[?#]/)[0];
   return limpio.replace(/[^/]*$/, "");
 }
-function urlInvitado() { return urlBase() + "index.html"; }
-function urlTele() { return urlBase() + "tele.html"; }
-function urlMando() { return urlBase() + "mando.html"; }
+function conDemo(url) {
+  if (!modoDemo()) return url;
+  return url + (url.includes("?") ? "&" : "?") + "demo=1";
+}
+function urlInvitado() { return conDemo(urlBase() + "index.html"); }
+function urlTele() { return conDemo(urlBase() + "tele.html"); }
+function urlMando() { return conDemo(urlBase() + "mando.html"); }
+function urlSubasta() { return conDemo(urlBase() + "subasta.html"); }
 
 /* ---------- arranque ---------- */
 
@@ -45,13 +51,15 @@ async function iniciar() {
       return;
     }
     E = est;
+    datosListos.estado = true;
     mirarCierreAdmin();
+    mirarSubasta();
     pintar();
   });
   store.contenido((doc) => { if (doc && doc.listas) C = doc.listas; pintar(); });
-  store.gente((todos) => { GENTE = todos || {}; mirarCierreAdmin(); pintar(); });
+  store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarCierreAdmin(); mirarSubasta(); pintar(); });
   store.misiones((todas) => { MISIONES = todas || {}; pintar(); });
-  store.votos((todos) => { VOTOS = todos || {}; mirarCierreAdmin(); pintar(); });
+  store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarCierreAdmin(); mirarSubasta(); pintar(); });
   store.eventos((todos) => {
     EVENTOS = todos || {};
     if (pestana === "registro") pintar();
@@ -167,6 +175,7 @@ function vistaLobby() {
       </section>
 
       ${panelInvitados()}
+      ${panelRondasSubasta()}
       ${panelQR()}
       ${panelContenidoResumen()}
       ${panelTele()}
@@ -207,6 +216,7 @@ function vistaMarcha() {
         </div>
       </section>
 
+      ${panelRondasSubasta()}
       ${panelGentePuntos()}
       ${panelMisiones()}
       ${panelCastigos()}
@@ -233,12 +243,13 @@ function vistaFinal() {
         </table>
         ${panelTitulosFinal()}
         <div class="controls" style="margin-top:14px">
-          <a class="btn gold" href="subasta.html" target="_blank" rel="noopener" style="text-decoration:none">Ir a la subasta</a>
+          <a class="btn gold" href="${urlSubasta()}" target="_blank" rel="noopener" style="text-decoration:none">Ir a la subasta</a>
           <button class="btn" id="reiniciarFinal">Volver a jugar (conserva puntos)</button>
           <button class="btn gold" id="nuevaPartida">Nueva partida (borra puntos)</button>
           <button class="btn danger" id="volverLobby">Volver al inicio sin borrar</button>
         </div>
       </section>
+      ${panelRondasSubasta()}
       ${panelQR()}
       ${panelTele()}
     </div>`;
@@ -274,11 +285,14 @@ function panelTitulosFinal() {
 function panelInvitados() {
   const nombres = E.gente || [];
   const enJuego = E.fase === "jugando" || E.fase === "pausa";
+  const cerrado = E.fase === "final";
   return `
     <section class="panel">
       <h2>Invitados <span>${nombres.length} de ${MAX_GENTE}</span></h2>
       <p class="lead">Agrega los nombres tal como los conocen. Cada quien elige el suyo en su teléfono.</p>
-      ${nombres.length < MAX_GENTE ? `
+      ${cerrado
+        ? `<p class="micro">La partida terminó: la lista queda cerrada para la subasta.</p>`
+        : nombres.length < MAX_GENTE ? `
       <form class="fila" id="formGente">
         <div class="campo" style="flex:1">
           <label for="nuevoNombre">Agregar invitado</label>
@@ -294,7 +308,7 @@ function panelInvitados() {
             <span class="dot"></span>
             <span class="nm">${esc(n)}${d.tarde ? " · tarde" : ""}</span>
             <span class="tag">${dentro ? "Conectado" : d.entro ? "Sin abrir" : "Sin entrar"}</span>
-            ${!enJuego ? `<button class="btn small line" data-quitar="${esc(n)}" title="Quitar">✕</button>` : ""}
+            ${!enJuego && !cerrado ? `<button class="btn small line" data-quitar="${esc(n)}" title="Quitar">✕</button>` : ""}
           </li>`;
         }).join("") || `<li><span class="tag">Todavía no hay invitados.</span></li>`}
       </ul>
@@ -466,6 +480,31 @@ function panelContenidoResumen() {
         }).join("")}
       </div>
       <button class="btn line" data-tab="contenido" style="margin-top:10px">Editar contenido</button>
+    </section>`;
+}
+
+function textoPreviewSubasta(n, r) {
+  if (!n) return "Falta anotar invitados para calcular los regalos.";
+  const lotes = n * r;
+  const cajas = n;
+  const total = n * (r + 1);
+  return `${n} invitados · ${r} ${r === 1 ? "ronda" : "rondas"} de subasta → ${lotes} ${lotes === 1 ? "lote" : "lotes"} + ${cajas} ${cajas === 1 ? "caja" : "cajas"} = ${total} regalos.`;
+}
+
+function panelRondasSubasta() {
+  const n = (E.gente || []).length;
+  const r = Math.min(3, Math.max(1, Number(E.rondasSubasta) || 1));
+  return `
+    <section class="panel">
+      <h2>Subasta <span>Rondas</span></h2>
+      <p class="lead">Cuántas rondas de puja habrá al terminar la partida. Cada invitado recibe un lote por ronda, más una caja de catafixia. Si la subasta ya empezó, el cambio se aplica al reiniciarla.</p>
+      <div class="campo" style="max-width:220px">
+        <label for="rondasSubasta">Rondas de la subasta</label>
+        <select id="rondasSubasta">
+          ${[1, 2, 3].map(x => `<option value="${x}" ${r === x ? "selected" : ""}>${x} ${x === 1 ? "ronda" : "rondas"}</option>`).join("")}
+        </select>
+      </div>
+      <p class="micro" id="previewSubasta">${textoPreviewSubasta(n, r)}</p>
     </section>`;
 }
 
@@ -646,6 +685,14 @@ function enlazar() {
   const empezar = document.getElementById("empezar");
   if (empezar) empezar.addEventListener("click", comenzar);
 
+  const rondasSubasta = document.getElementById("rondasSubasta");
+  if (rondasSubasta) rondasSubasta.addEventListener("change", async () => {
+    const r = Math.min(3, Math.max(1, Number(rondasSubasta.value) || 1));
+    await store.setEstado({ rondasSubasta: r });
+    const prev = document.getElementById("previewSubasta");
+    if (prev) prev.textContent = textoPreviewSubasta((E.gente || []).length, r);
+  });
+
   const pausar = document.getElementById("pausar");
   if (pausar) pausar.addEventListener("click", alternarPausa);
 
@@ -687,9 +734,11 @@ function enlazar() {
   if (nueva) nueva.addEventListener("click", nuevaPartida);
 
   const volver = document.getElementById("volverLobby");
-  if (volver) volver.addEventListener("click", () => {
+  if (volver) volver.addEventListener("click", async () => {
     if (!confirm("¿Volver al inicio? Se conservan los puntos.")) return;
-    store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, cierres: {} });
+    await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
+    await store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, avisoTarde: null, ultimoCastigo: null, cierres: {}, restantePausa: null });
+    aviso("De vuelta al inicio. Los puntos siguen ahí.");
   });
 
   const azar = document.getElementById("castigoAzar");
@@ -739,6 +788,7 @@ function enlazar() {
 /* ---------- invitados ---------- */
 
 async function agregarNombre(crudo) {
+  if (E.fase === "final") { aviso("La partida terminó: la lista está cerrada."); return; }
   const nombre = String(crudo || "").trim().replace(/\s+/g, " ");
   if (!nombre) return;
   if (nombre.length > 18) { aviso("Máximo 18 letras por nombre."); return; }
@@ -750,6 +800,7 @@ async function agregarNombre(crudo) {
 }
 
 async function quitarNombre(nombre) {
+  if (E.fase === "final") { aviso("La partida terminó: la lista está cerrada."); return; }
   if (!confirm(`¿Quitar a ${nombre} de la lista?`)) return;
   const nombres = (E.gente || []).filter(n => n !== nombre);
   await store.setEstado({ gente: nombres });
@@ -796,27 +847,26 @@ async function comenzar() {
 
   const minutos = Number((document.getElementById("minutos") || {}).value) || E.minutos || 10;
   const titulo = ((document.getElementById("titulo") || {}).value || E.titulo || "Nochebuena 2026").trim();
+  const rondasSubasta = Math.min(3, Math.max(1, Number((document.getElementById("rondasSubasta") || {}).value) || E.rondasSubasta || 1));
   const semilla = semillaNueva();
   const guion = construirGuion(nombres, semilla, C);
   const ahora = Date.now();
 
-  const enLista = new Set(nombres.map(claveGente));
-  await Promise.all(Object.keys(GENTE).filter(id => !enLista.has(id)).map(id =>
-    store.borrarDoc(COL.gente, id).catch(() => {})
-  ));
+  await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
 
   await Promise.all(nombres.map(nombre =>
     store.setDoc(COL.gente, claveGente(nombre), {
-      puntos: {}, hechos: {}, intentos: {}, castigos: [], mision: null, visto: 0
+      puntos: {}, hechos: {}, intentos: {}, castigos: [], mision: null, visto: 0,
+      tarde: false, rondaEntrada: 0
     }).catch(() => {})
   ));
 
   await store.setEstado({
-    titulo, fase: "jugando", ronda: 1, rondas: guion.total, minutos,
+    titulo, fase: "jugando", ronda: 1, rondas: guion.total, minutos, rondasSubasta,
     inicio: ahora, finRonda: ahora + minutos * 60000,
     guion, gente: nombres, semilla, partida: ahora,
     campana: null, avisoTarde: null, ultimoCastigo: null, alexa: E.alexa || null,
-    cierres: {}
+    cierres: {}, restantePausa: null
   });
 
   if (await reclamarCampana(store, 1, "admin")) sonarAlexa(E.alexa);
@@ -855,17 +905,7 @@ async function terminarJuego() {
 async function reiniciarPartida() {
   if (!confirm("¿Empezar otra partida con las mismas personas? Los puntos se conservan.")) return;
 
-  await Promise.all(Object.keys(VOTOS).map(id =>
-    store.borrarDoc(COL.votos, id).catch(() => {})
-  ));
-  await Promise.all(Object.keys(MISIONES).map(id =>
-    store.borrarDoc(COL.misiones, id).catch(() => {})
-  ));
-
-  const enLista = new Set(((E && E.gente) || []).map(claveGente));
-  await Promise.all(Object.keys(GENTE).filter(id => !enLista.has(id)).map(id =>
-    store.borrarDoc(COL.gente, id).catch(() => {})
-  ));
+  await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
 
   const res = await reiniciarJuego(store, E, C, "admin");
   if (!res) { aviso("Hacen falta al menos " + MIN_GENTE + " invitados."); return; }
@@ -874,23 +914,14 @@ async function reiniciarPartida() {
 
 async function nuevaPartida() {
   if (!confirm("Esto borra los puntos y vuelve al inicio. ¿Seguir?")) return;
-  await Promise.all(Object.keys(VOTOS).map(id =>
-    store.borrarDoc(COL.votos, id).catch(() => {})
-  ));
-  await Promise.all(Object.keys(MISIONES).map(id =>
-    store.borrarDoc(COL.misiones, id).catch(() => {})
-  ));
   const nombres = E.gente || [];
-  const enLista = new Set(nombres.map(claveGente));
-  await Promise.all(Object.keys(GENTE).filter(id => !enLista.has(id)).map(id =>
-    store.borrarDoc(COL.gente, id).catch(() => {})
-  ));
+  await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
   await Promise.all(nombres.map(nombre =>
     store.setDoc(COL.gente, claveGente(nombre), {
-      puntos: {}, hechos: {}, intentos: {}, castigos: [], tarde: false, visto: 0
+      puntos: {}, hechos: {}, intentos: {}, castigos: [], tarde: false, rondaEntrada: 0, visto: 0
     }).catch(() => {})
   ));
-  await store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, avisoTarde: null, ultimoCastigo: null, cierres: {} });
+  await store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, avisoTarde: null, ultimoCastigo: null, cierres: {}, restantePausa: null });
   pestana = "juego";
   ultimoHtml = "";
   aviso("Listo para una nueva partida.");
@@ -920,6 +951,11 @@ async function aplicarCastigo(quien, texto) {
 
 function mirarCierreAdmin() {
   autoCerrarVotacion(store, E, VOTOS, GENTE);
+}
+
+function mirarSubasta() {
+  if (!datosListos.estado || !datosListos.gente || !datosListos.votos) return;
+  sbAsegurar(store, E, GENTE, VOTOS).catch(() => {});
 }
 
 async function repetirSeleccion() {

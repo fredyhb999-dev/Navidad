@@ -8,7 +8,9 @@ let C = CONTENIDO;
 let GENTE = {};
 let MISIONES = {};
 let VOTOS = {};
+let EVENTOS = {};
 let ultimoHtml = "";
+const datosListos = { estado: false, gente: false, votos: false };
 
 const app = () => document.getElementById("app");
 
@@ -23,21 +25,28 @@ async function iniciar() {
 
   store.estado((est) => {
     E = est;
+    datosListos.estado = true;
     autoCerrarVotacion(store, E, VOTOS, GENTE);
+    mirarSubasta();
     pintar();
   });
   store.contenido((doc) => { if (doc && doc.listas) C = doc.listas; pintar(); });
   store.gente((todos) => {
     GENTE = todos || {};
+    datosListos.gente = true;
     autoCerrarVotacion(store, E, VOTOS, GENTE);
+    mirarSubasta();
     pintar();
   });
   store.misiones((todas) => { MISIONES = todas || {}; pintar(); });
   store.votos((todos) => {
     VOTOS = todos || {};
+    datosListos.votos = true;
     autoCerrarVotacion(store, E, VOTOS, GENTE);
+    mirarSubasta();
     pintar();
   });
+  store.eventos((todos) => { EVENTOS = todos || {}; });
 
   setInterval(actualizarReloj, 1000);
   setTimeout(pintar, 1500);
@@ -206,21 +215,16 @@ function enlazar() {
 async function reiniciarPartida() {
   if (!confirm("¿Empezar otra partida con las mismas personas? Los puntos se conservan.")) return;
 
-  await Promise.all(Object.keys(VOTOS).map(id =>
-    store.borrarDoc(COL.votos, id).catch(() => {})
-  ));
-  await Promise.all(Object.keys(MISIONES).map(id =>
-    store.borrarDoc(COL.misiones, id).catch(() => {})
-  ));
-
-  const enLista = new Set(((E && E.gente) || []).map(claveGente));
-  await Promise.all(Object.keys(GENTE).filter(id => !enLista.has(id)).map(id =>
-    store.borrarDoc(COL.gente, id).catch(() => {})
-  ));
+  await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
 
   const res = await reiniciarJuego(store, E, C, "mando");
   if (!res) { aviso("Hacen falta al menos " + MIN_GENTE + " invitados."); return; }
   aviso("Partida nueva. Los puntos quedaron como estaban.");
+}
+
+function mirarSubasta() {
+  if (!datosListos.estado || !datosListos.gente || !datosListos.votos) return;
+  sbAsegurar(store, E, GENTE, VOTOS).catch(() => {});
 }
 
 async function sumar(m) {

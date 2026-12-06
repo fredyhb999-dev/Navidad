@@ -11,6 +11,7 @@ let ultimoHtml = "";
 let cartaSel = null;
 let objSel = null;
 let obj2Sel = null;
+const datosListos = { estado: false, gente: false, votos: false };
 
 const esTV = new URLSearchParams(location.search).get("tv") === "1";
 if (esTV) document.body.classList.add("modo-tv");
@@ -21,8 +22,8 @@ function urlBase() {
   return limpio.replace(/[^/]*$/, "");
 }
 function urlCambio() { return urlBase() + "invertir.html" + (modoDemo() ? "?demo=1" : ""); }
-function urlTV() { return urlBase() + "subasta.html?tv=1"; }
-function urlMandoSub() { return urlBase() + "mando-subasta.html"; }
+function urlTV() { return urlBase() + "subasta.html?tv=1" + (modoDemo() ? "&demo=1" : ""); }
+function urlMandoSub() { return urlBase() + "mando-subasta.html" + (modoDemo() ? "?demo=1" : ""); }
 
 async function iniciar() {
   store = await abrirStore();
@@ -31,10 +32,15 @@ async function iniciar() {
     return;
   }
 
+  store.estado((est) => {
+    E = est;
+    datosListos.estado = true;
+    if (!esTV) mirarSubasta();
+    pintar();
+  });
   if (!esTV) {
-    store.estado((est) => { E = est; pintar(); });
-    store.gente((todos) => { GENTE = todos || {}; pintar(); });
-    store.votos((todos) => { VOTOS = todos || {}; pintar(); });
+    store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarSubasta(); pintar(); });
+    store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarSubasta(); pintar(); });
   }
   store.subasta((sub) => { S = sub; pintar(); });
 
@@ -59,7 +65,7 @@ function pintar() {
 /* ============================ CONSOLA ============================ */
 
 function consola() {
-  if (!S || !S.fase) return panelPreparar();
+  if (!S || !S.fase || !sbVigente(S, E)) return panelEsperaSubasta();
 
   return `
     ${cabeceraS()}
@@ -74,15 +80,18 @@ function consola() {
     </div>`;
 }
 
-function panelPreparar() {
+function panelEsperaSubasta() {
   const listo = E && Array.isArray(E.gente) && E.gente.length;
+  const final = E && E.fase === "final";
+  const rondas = (E && E.rondasSubasta) || 1;
   return `
     <section class="panel wide">
-      <h2>Preparar la subasta <span>Paso 1</span></h2>
-      <p class="lead">Convierte los puntos de la partida en SnowCoins, reparte los regalos y las cartas secretas.</p>
+      <h2>La subasta se arma sola <span>Paso 1</span></h2>
+      <p class="lead">${final
+        ? "Estamos convirtiendo los puntos en SnowCoins y repartiendo los lotes y las cajas."
+        : "Cuando termines la partida, aquí aparecen las carteras, los lotes y las cajas."}</p>
       ${listo
-        ? `<p class="micro">${E.gente.length} invitados · ${E.fase === "final" ? "partida terminada" : "la partida no ha terminado"}</p>
-           <button class="btn gold" id="preparar" type="button">Preparar subasta</button>`
+        ? `<p class="micro">${E.gente.length} invitados · ${rondas} ${rondas === 1 ? "ronda" : "rondas"} de subasta.</p>`
         : `<div class="warnbox">Todavía no hay invitados en la partida.</div>`}
       ${panelAccesosMini()}
     </section>`;
@@ -154,7 +163,13 @@ function panelControl() {
   }
   if (f === "final") botones = `<p class="micro">Subasta terminada. Reparte los regalos.</p>`;
 
-  return `<section class="panel wide"><h2>Control <span>${esc(f)}</span></h2><div class="controls" style="margin:0">${botones}</div></section>`;
+  return `<section class="panel wide">
+    <h2>Control <span>${esc(f)}</span></h2>
+    <div class="controls" style="margin:0">${botones}</div>
+    <div class="controls" style="margin:10px 0 0">
+      <button class="btn line" id="preparar" type="button">Reiniciar subasta</button>
+    </div>
+  </section>`;
 }
 
 function panelCartera() {
@@ -237,7 +252,10 @@ function panelCartas() {
 }
 
 function panelLotes() {
-  const filas = Object.values(S.lotes).map(l => `
+  const lotes = Object.values(S.lotes);
+  const deSubasta = lotes.filter(l => l.tipo === "subasta").length;
+  const deCatafixia = lotes.filter(l => l.tipo === "catafixia").length;
+  const filas = lotes.map(l => `
     <tr>
       <td>${esc(l.nombre)}</td>
       <td>${l.tipo === "catafixia" ? "catafixia" : "subasta"}</td>
@@ -247,7 +265,7 @@ function panelLotes() {
 
   return `
     <section class="panel wide">
-      <h2>Los 15 regalos <span>10 subasta · 5 catafixia</span></h2>
+      <h2>Los ${lotes.length} regalos <span>${deSubasta} de subasta · ${deCatafixia} de catafixia</span></h2>
       <p class="lead">La app solo lleva el número de lote. El contenido real lo tienes tú, en tu lista; aquí solo se ve la frase de «podría ser».</p>
       <div class="tablewrap">
         <table class="tabla">
@@ -306,7 +324,7 @@ function panelAccesosMini() {
 /* ============================ TELE ============================ */
 
 function vistaTV() {
-  if (!S || !S.fase) {
+  if (!S || !S.fase || !sbVigente(S, E)) {
     return `<div class="tv-marco">${cabeceraTV()}<div class="sub-tv"><div class="sub-izq"><div class="sub-kicker">Subasta</div><h1>La subasta está por comenzar</h1><p class="sub-pie">Esperen la señal del organizador.</p></div></div></div>`;
   }
 
@@ -416,10 +434,20 @@ function qrSvg(texto) {
 
 async function preparar() {
   if (!E || !E.gente || !E.gente.length) { aviso("Faltan invitados."); return; }
-  if (S && S.fase && !confirm("Ya hay una subasta. ¿Reiniciarla?")) return;
+  if (S && S.fase) {
+    const texto = S.fase === "lobby"
+      ? "¿Reiniciar la subasta? Se vuelven a repartir los lotes y las cajas."
+      : "Ya empezó la subasta. Se borrarán las pujas, las cartas y el reparto. ¿Reiniciarla desde cero?";
+    if (!confirm(texto)) return;
+  }
   const estado = sbEstadoInicial(E, GENTE, VOTOS);
   await store.setDoc(COL.subasta, "principal", estado);
-  aviso("Subasta preparada. Revisa las carteras.");
+  aviso("Subasta reiniciada.");
+}
+
+function mirarSubasta() {
+  if (!datosListos.estado || !datosListos.gente || !datosListos.votos) return;
+  sbAsegurar(store, E, GENTE, VOTOS).catch(() => {});
 }
 
 async function conAccion(fn, ok) {

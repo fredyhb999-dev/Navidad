@@ -1,6 +1,7 @@
 /* ============================================================
    Subasta de la noche · datos y reglas
-   Cambia aquí los nombres, pistas y contenidos de los regalos.
+   Cambia aquí la tasa, la puja mínima y las cartas.
+   Los lotes y las cajas se arman solos según los invitados.
    ============================================================ */
 
 const SUB = {
@@ -49,27 +50,6 @@ const SUB = {
       texto: "Toma un regalo de la cola de la subasta."
     }
   },
-
-  lotes: [
-    { id: "L1", nombre: "Lote 1" },
-    { id: "L2", nombre: "Lote 2" },
-    { id: "L3", nombre: "Lote 3" },
-    { id: "L4", nombre: "Lote 4" },
-    { id: "L5", nombre: "Lote 5" },
-    { id: "L6", nombre: "Lote 6" },
-    { id: "L7", nombre: "Lote 7" },
-    { id: "L8", nombre: "Lote 8" },
-    { id: "L9", nombre: "Lote 9" },
-    { id: "L10", nombre: "Lote 10" }
-  ],
-
-  cajas: [
-    { id: "C1", nombre: "Caja 1" },
-    { id: "C2", nombre: "Caja 2" },
-    { id: "C3", nombre: "Caja 3" },
-    { id: "C4", nombre: "Caja 4" },
-    { id: "C5", nombre: "Caja 5" }
-  ],
 
   /* Frases para la tele: nadie sabe qué hay dentro. */
   frases: [

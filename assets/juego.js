@@ -467,6 +467,22 @@ function revolverCategorias(ronda, n) {
 
 /* ---------- acciones compartidas ---------- */
 
+/* Borra los vestigios de la partida anterior: votos, misiones, registro,
+   subasta y fichas de invitados que ya no están en la lista. */
+async function limpiarVestigios(store, estado, gente, misiones, votos, eventos) {
+  const nombres = (estado && estado.gente) || [];
+  const enLista = new Set(nombres.map(claveGente));
+  await Promise.all([
+    ...Object.keys(votos || {}).map(id => store.borrarDoc(COL.votos, id).catch(() => {})),
+    ...Object.keys(misiones || {}).map(id => store.borrarDoc(COL.misiones, id).catch(() => {})),
+    ...Object.keys(eventos || {}).map(id => store.borrarDoc(COL.eventos, id).catch(() => {})),
+    ...Object.keys(gente || {}).filter(id => !enLista.has(id)).map(id =>
+      store.borrarDoc(COL.gente, id).catch(() => {})
+    ),
+    store.borrarDoc(COL.subasta, "principal").catch(() => {})
+  ]);
+}
+
 async function alternarFase(store) {
   return store.txEstado((est) => {
     if (est.fase === "jugando") {
@@ -525,7 +541,7 @@ async function reiniciarJuego(store, estado, contenido, quien) {
 
   await Promise.all(nombres.map(nombre =>
     store.setDoc(COL.gente, claveGente(nombre), {
-      hechos: {}, intentos: {}, castigos: [], tarde: false, mision: null, visto: 0
+      hechos: {}, intentos: {}, castigos: [], tarde: false, rondaEntrada: 0, mision: null, visto: 0
     }).catch(() => {})
   ));
 

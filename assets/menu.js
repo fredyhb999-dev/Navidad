@@ -5,8 +5,10 @@
 let store = null;
 let E = null;
 let GENTE = {};
+let VOTOS = {};
 let S = null;
 let ultimoHtml = "";
+const datosListos = { estado: false, gente: false, votos: false };
 
 const app = () => document.getElementById("app");
 const esDemo = new URLSearchParams(location.search).get("demo") === "1";
@@ -71,7 +73,10 @@ function estadoJuego() {
 }
 
 function estadoSubasta() {
-  if (!S || !S.fase) {
+  if (!S || !S.fase || !sbVigente(S, E)) {
+    if (E && E.fase === "final") {
+      return { tono: "espera", texto: "Preparando", detalle: "Se arma sola con los puntos de la partida" };
+    }
     return { tono: "espera", texto: "Sin preparar", detalle: "Se arma al terminar el juego" };
   }
   const lotes = Object.values(S.lotes || {});
@@ -106,8 +111,8 @@ function siguiente() {
   if (fase === "jugando" || fase === "pausa") {
     return { pagina: "mando.html", boton: "Abrir el mando del juego", por: "La partida está corriendo; desde aquí la llevas." };
   }
-  if (!S || !S.fase) {
-    return { pagina: "subasta.html", boton: "Preparar la subasta", por: "El juego terminó; toca armar la subasta." };
+  if (!S || !S.fase || !sbVigente(S, E)) {
+    return { pagina: "subasta.html", boton: "Abrir la subasta", por: "El juego terminó; la subasta se arma sola al abrirla." };
   }
   if (S.fase === "final") {
     return { pagina: "subasta.html", boton: "Ver el reparto final", por: "La subasta ya terminó; revisa quién se llevó qué." };
@@ -139,7 +144,7 @@ function grupos() {
         { titulo: "Mando del juego", etiqueta: "Celular", simbolo: "▶", pagina: "mando.html",
           texto: "Pausar, avanzar, sumar minutos y mandar castigos desde el teléfono." },
         { titulo: "Consola de la subasta", etiqueta: "Computadora", simbolo: "⚖", pagina: "subasta.html",
-          texto: "Prepara la subasta, revisa las carteras y ejecuta las cartas." },
+          texto: "Revisa las carteras, los lotes y ejecuta las cartas." },
         { titulo: "Mando de la subasta", etiqueta: "Celular", simbolo: "🕹", pagina: "mando-subasta.html",
           texto: "Pujas, catafixia y cartas desde el teléfono, con botones grandes." }
       ]
@@ -249,11 +254,17 @@ async function iniciar() {
     return;
   }
 
-  store.estado((est) => { E = est; pintar(); });
-  store.gente((todos) => { GENTE = todos || {}; pintar(); });
+  store.estado((est) => { E = est; datosListos.estado = true; mirarSubasta(); pintar(); });
+  store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarSubasta(); pintar(); });
+  store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarSubasta(); pintar(); });
   store.subasta((sub) => { S = sub; pintar(); });
 
   setTimeout(pintar, 1500);
+}
+
+function mirarSubasta() {
+  if (!datosListos.estado || !datosListos.gente || !datosListos.votos) return;
+  sbAsegurar(store, E, GENTE, VOTOS).catch(() => {});
 }
 
 iniciar();

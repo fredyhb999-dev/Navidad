@@ -21,7 +21,8 @@ function sbDisponible(s, carta) {
 function sbPuedePujar(s, nombre) {
   if (!s || s.fase !== "puja" || !s.pujasAbiertas) return false;
   if ((s.sinPuja || {})[nombre] === s.ronda) return false;
-  if (sbRegalos(s, nombre).length >= 2) {
+  const tope = Number(s.tope) || 1;
+  if (sbRegalos(s, nombre).length >= tope) {
     const alguienSin = sbNombres(s).some(n => n !== nombre && sbRegalos(s, n).length === 0);
     if (alguienSin) return false;
   }
@@ -30,12 +31,14 @@ function sbPuedePujar(s, nombre) {
 
 function sbEstadoInicial(E, GENTE, VOTOS) {
   const nombres = (E && E.gente) || [];
+  const total = nombres.length;
+  const rondas = Math.min(3, Math.max(1, Number(E && E.rondasSubasta) || 1));
   const cartera = {}, titulos = {}, puntos = {};
 
-  nombres.forEach(n => {
-    puntos[n] = totalPuntos(GENTE[claveGente(n)]);
-    cartera[n] = puntos[n] * SUB.tasa;
-    titulos[n] = titulosDe(n, E, VOTOS);
+  nombres.forEach(nombre => {
+    puntos[nombre] = totalPuntos(GENTE[claveGente(nombre)]);
+    cartera[nombre] = puntos[nombre] * SUB.tasa;
+    titulos[nombre] = titulosDe(nombre, E, VOTOS);
   });
 
   const porPuntos = nombres.slice().sort((a, b) =>
@@ -43,13 +46,26 @@ function sbEstadoInicial(E, GENTE, VOTOS) {
   );
   const bajos = porPuntos.slice(0, 2);
 
+  /* Un lote por invitado y por ronda de subasta, más una caja por invitado. */
   const lotes = {};
-  SUB.lotes.forEach(l => {
-    lotes[l.id] = { ...l, tipo: "subasta", dueno: null, abierto: false, ganado: 0, pista: sbFrase(), contenido: sbFrase() };
-  });
-  SUB.cajas.forEach(l => {
-    lotes[l.id] = { ...l, tipo: "catafixia", dueno: null, abierto: false, ganado: 0, pista: sbFrase(), contenido: sbFrase() };
-  });
+  const orden = [];
+  for (let i = 1; i <= total * rondas; i++) {
+    const id = "L" + i;
+    lotes[id] = {
+      id, nombre: "Lote " + i, tipo: "subasta",
+      dueno: null, abierto: false, ganado: 0,
+      pista: sbFrase(), contenido: sbFrase()
+    };
+    orden.push(id);
+  }
+  for (let i = 1; i <= total; i++) {
+    const id = "C" + i;
+    lotes[id] = {
+      id, nombre: "Caja " + i, tipo: "catafixia",
+      dueno: null, abierto: false, ganado: 0,
+      pista: sbFrase(), contenido: sbFrase()
+    };
+  }
 
   const cartas = {};
   let seq = 0;
@@ -58,21 +74,57 @@ function sbEstadoInicial(E, GENTE, VOTOS) {
     const j = Math.floor(Math.random() * (i + 1));
     [baraja[i], baraja[j]] = [baraja[j], baraja[i]];
   }
-  bajos.forEach((n, i) => {
+  bajos.forEach((nombre, i) => {
     seq++;
     const clave = baraja[i % baraja.length];
     cartas["k" + seq] = {
-      id: "k" + seq, clave, tipo: "poder", dueno: n,
+      id: "k" + seq, clave, tipo: "poder", dueno: nombre,
       ronda: 1, limite: 1, usada: false, origen: "inicial", at: Date.now()
     };
   });
 
   return {
-    fase: "lobby", ronda: 0, orden: SUB.lotes.map(l => l.id), lotes,
+    fase: "lobby", ronda: 0, loteActual: null, orden, lotes,
     pujas: {}, pujasAbiertas: false, ganador: null, empate: null, catafixia: null,
     cartera, titulos, puntos, bajos, cartas, golpeManual: false, ultimo: null,
-    cartasEnviadas: 2, seq, sinPuja: {}, sobrantes: [], inicio: Date.now()
+    cartasEnviadas: 2, seq, sinPuja: {}, sobrantes: [], inicio: Date.now(),
+    partida: (E && E.partida) || 0, tope: rondas, rondasSubasta: rondas
   };
+}
+
+/* Una subasta solo vale si es de la partida actual. */
+function sbVigente(s, E) {
+  if (!s || !s.fase || !E) return false;
+  if (s.partida === undefined || s.partida === null) return false;
+  return (s.partida || 0) === (E.partida || 0);
+}
+
+let sbAsegurando = null;
+
+/* Crea la subasta sola cuando la partida termina. */
+function sbAsegurar(store, E, GENTE, VOTOS) {
+  if (!store || !E || E.fase !== "final") return Promise.resolve(null);
+  const nombres = E.gente || [];
+  if (!nombres.length) return Promise.resolve(null);
+
+  const marca = [E.partida || 0, nombres.length, E.rondasSubasta || 1].join(":");
+  if (sbAsegurando === marca) return Promise.resolve(null);
+  sbAsegurando = marca;
+
+  return store.txDoc(COL.subasta, "principal", (s) => {
+    if (sbVigente(s, E)) {
+      /* Si cambian las rondas antes de la primera puja, se vuelve a repartir. */
+      const rondas = Math.min(3, Math.max(1, Number(E.rondasSubasta) || 1));
+      if (s.fase === "lobby" && (Number(s.rondasSubasta) || 1) !== rondas) {
+        return sbEstadoInicial(E, GENTE, VOTOS);
+      }
+      return null;
+    }
+    return sbEstadoInicial(E, GENTE, VOTOS);
+  }, true).catch((e) => {
+    sbAsegurando = null;
+    throw e;
+  });
 }
 
 function sbTx(store, fn) {

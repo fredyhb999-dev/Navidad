@@ -39,7 +39,7 @@ function puntosDe(nombre) {
 /* La cartera se fija una sola vez al preparar la subasta.
    Esta pantalla solo lee: vender no suma ni acumula SnowCoins. */
 function scDe(nombre) {
-  if (S && S.cartera && Object.prototype.hasOwnProperty.call(S.cartera, nombre)) {
+  if (S && sbVigente(S, E) && S.cartera && Object.prototype.hasOwnProperty.call(S.cartera, nombre)) {
     return Number(S.cartera[nombre]) || 0;
   }
   return puntosDe(nombre) * (Number(SUB && SUB.tasa) || 258);
@@ -365,18 +365,22 @@ async function iniciar() {
 
   yo = localStorage.getItem("nv_yo") || null;
 
-  store.estado((est) => { E = est; pintar(); });
+  store.estado((est) => { E = est; mirarRedireccion(); pintar(); });
   store.gente((todos) => { GENTE = todos || {}; pintar(); });
   store.subasta((sub) => {
     S = sub;
-    if (S && S.fase && S.fase !== "lobby") {
-      location.replace(enlace("puja.html"));
-      return;
-    }
+    mirarRedireccion();
     pintar();
   });
 
   setTimeout(pintar, 1600);
+}
+
+/* Si la subasta ya está en marcha, el cambio no tiene nada que hacer. */
+function mirarRedireccion() {
+  if (!E || !S || !S.fase || S.fase === "lobby") return;
+  if (!sbVigente(S, E)) return;
+  location.replace(enlace("puja.html"));
 }
 
 iniciar();

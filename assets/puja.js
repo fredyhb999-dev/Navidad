@@ -19,6 +19,7 @@ async function iniciar() {
   }
 
   store.subasta((sub) => { S = sub; pintar(); });
+  store.estado((est) => { E = est; pintar(); });
 
   yo = localStorage.getItem("nv_yo") || null;
   setTimeout(pintar, 1800);
@@ -31,7 +32,7 @@ function pintar() {
       app().contains(document.activeElement)) return;
 
   let html;
-  if (!S || !S.fase) html = pantallaEsperaSubasta();
+  if (!S || !S.fase || !sbVigente(S, E)) html = pantallaEsperaSubasta();
   else if (!yo || !(yo in S.cartera)) html = pantallaNombre();
   else html = pantalla();
 
@@ -49,7 +50,7 @@ function pantallaEsperaSubasta() {
       <div class="to">
         <div class="kicker">SnowCoins</div>
         <h1>Un momento</h1>
-        <p>El organizador está preparando la subasta.</p>
+        <p>La subasta se prepara sola al terminar el juego.</p>
       </div>
       <div class="espera"><div class="aro">★</div><p class="micro">En cuanto abra, verás tu cartera aquí.</p></div>
     </article>`;
@@ -138,12 +139,13 @@ function bloquePuja() {
   const miPuja = (S.pujas || {})[yo];
   const pujaron = Object.keys(S.pujas || {}).length;
 
+  const tope = Number(S.tope) || 1;
   let aviso = "";
   if (!puede) {
     if ((S.sinPuja || {})[yo] === S.ronda) {
       aviso = `<p class="castigo-aviso">Te quedaste dormido: esta ronda no pujas.</p>`;
-    } else if (sbRegalos(S, yo).length >= 2) {
-      aviso = `<p class="castigo-aviso">Ya tienes dos regalos. Espera a que todos tengan uno para pujar por un tercero.</p>`;
+    } else if (sbRegalos(S, yo).length >= tope) {
+      aviso = `<p class="castigo-aviso">Ya tienes ${tope === 1 ? "un regalo" : tope + " regalos"}. Espera a que todos tengan uno para pujar por otro.</p>`;
     }
   }
 
@@ -189,7 +191,7 @@ function bloqueGanador() {
 function bloqueRegalos(regalos) {
   return `
     <div class="stats" style="margin-top:16px">
-      ${regalos.slice(0, 4).map(l => `
+      ${regalos.map(l => `
         <div class="stat"><b>${esc(l.nombre)}</b><span>${l.abierto ? esc(l.contenido) : "cerrado"}</span></div>
       `).join("")}
     </div>`;

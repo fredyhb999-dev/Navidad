@@ -11,6 +11,7 @@ let ultimoHtml = "";
 let cartaSel = null;
 let objSel = null;
 let obj2Sel = null;
+const datosListos = { estado: false, gente: false, votos: false };
 
 const app = () => document.getElementById("app");
 
@@ -27,9 +28,9 @@ async function iniciar() {
   }
 
   store.subasta((sub) => { S = sub; pintar(); });
-  store.estado((est) => { E = est; pintar(); });
-  store.gente((todos) => { GENTE = todos || {}; pintar(); });
-  store.votos((todos) => { VOTOS = todos || {}; pintar(); });
+  store.estado((est) => { E = est; datosListos.estado = true; mirarSubasta(); pintar(); });
+  store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarSubasta(); pintar(); });
+  store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarSubasta(); pintar(); });
 
   setTimeout(pintar, 1500);
 }
@@ -49,7 +50,7 @@ function pintar() {
 }
 
 function panel() {
-  if (!S || !S.fase) return pantallaPreparar();
+  if (!S || !S.fase || !sbVigente(S, E)) return pantallaPreparar();
   if (S.fase === "final") {
     return `<div class="mando-vacio"><h1>Subasta terminada</h1><p>El reparto final ya está en la tele.</p></div>`;
   }
@@ -58,13 +59,13 @@ function panel() {
 
 function pantallaPreparar() {
   const listo = E && Array.isArray(E.gente) && E.gente.length;
+  const final = E && E.fase === "final";
   return `
     <div class="mando-vacio">
       <h1>Subasta</h1>
-      <p>${listo ? "Prepara la subasta con los puntos de la partida." : "Faltan los invitados de la partida."}</p>
+      <p>${final && listo ? "Preparando la subasta con los puntos de la partida…" : "La subasta se arma sola cuando termina el juego."}</p>
     </div>
-    ${listo ? `<button class="mando-btn wide gold" id="preparar" type="button">Preparar subasta</button>` : ""}
-    ${listo ? `<p class="mando-nota">Si la partida no ha terminado, se toman los puntos de este momento.</p>` : ""}`;
+    ${listo ? `<p class="mando-nota">${final ? "En cuanto esté lista, aquí aparecen las pujas." : "Faltan las últimas rondas de la partida."}</p>` : `<p class="mando-nota">Faltan los invitados de la partida.</p>`}`;
 }
 
 function mando() {
@@ -163,17 +164,12 @@ async function accion(fn, ok) {
   aviso(res ? ok : "No se pudo: revisa el estado.");
 }
 
-async function preparar() {
-  if (!E || !E.gente || !E.gente.length) { aviso("Faltan invitados."); return; }
-  if (S && S.fase && !confirm("Ya hay una subasta. ¿Reiniciarla?")) return;
-  await store.setDoc(COL.subasta, "principal", sbEstadoInicial(E, GENTE, VOTOS));
-  aviso("Subasta preparada.");
+function mirarSubasta() {
+  if (!datosListos.estado || !datosListos.gente || !datosListos.votos) return;
+  sbAsegurar(store, E, GENTE, VOTOS).catch(() => {});
 }
 
 function enlazar() {
-  const prepararBtn = document.getElementById("preparar");
-  if (prepararBtn) prepararBtn.addEventListener("click", preparar);
-
   const iniciarBtn = document.getElementById("btnIniciar");
   if (iniciarBtn) iniciarBtn.addEventListener("click", () => accion(() => sbIniciarRonda(store), "Ronda abierta."));
 
