@@ -23,6 +23,7 @@ function urlBase() {
 }
 function urlPuja() { return urlBase() + "puja.html"; }
 function urlTV() { return urlBase() + "subasta.html?tv=1"; }
+function urlMandoSub() { return urlBase() + "mando-subasta.html"; }
 
 async function iniciar() {
   store = await abrirStore();
@@ -92,6 +93,7 @@ function consola() {
       ${panelCartas()}
       ${panelLotes()}
       ${panelAccesos()}
+      ${panelMandoSub()}
     </div>`;
 }
 
@@ -302,6 +304,24 @@ function panelAccesos() {
     </section>`;
 }
 
+function panelMandoSub() {
+  const url = urlMandoSub();
+  const svg = qrSvg(url);
+  return `
+    <section class="panel">
+      <h2>Mando de la subasta <span>Celular</span></h2>
+      <p class="lead">Controla las pujas, la catafixia y las cartas desde tu teléfono.</p>
+      <a class="btn gold" href="${url}" target="_blank" rel="noopener">Abrir mando</a>
+      <div class="qrwrap" style="margin-top:10px">
+        ${svg ? `<div class="qr" style="width:104px;height:104px">${svg}</div>` : ""}
+        <div class="qrtext">
+          <b>Escanéalo y pon la clave</b>
+          <div class="qrurl">${esc(url)}</div>
+        </div>
+      </div>
+    </section>`;
+}
+
 function panelAccesosMini() {
   return `<p class="micro" style="margin-top:12px">Celulares: ${esc(urlPuja())} · Tele: ${esc(urlTV())}</p>`;
 }
@@ -480,6 +500,14 @@ function enlazar() {
     ultimoHtml = "";
     pintar();
   });
+
+  $$("[data-carta]").forEach(b => b.addEventListener("click", () => {
+    cartaSel = b.dataset.carta;
+    objSel = null;
+    obj2Sel = null;
+    ultimoHtml = "";
+    pintar();
+  }));
 
   const objSelEl = document.getElementById("objSel");
   if (objSelEl) objSelEl.addEventListener("change", () => { objSel = objSelEl.value || null; });

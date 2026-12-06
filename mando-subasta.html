@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071e18">
+<meta name="robots" content="noindex">
+<title>Misión Secreta · Mando de la subasta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,600;1,9..144,700&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/estilos.css">
+<link rel="icon" href="assets/icono.ico" sizes="any">
+<link rel="apple-touch-icon" href="assets/icono.png">
+</head>
+<body class="mando-cuerpo">
+
+<header class="topbar mando-barra">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">★</span>
+    <div>
+      <strong>Mando · Subasta</strong>
+      <small>Botones de la puja</small>
+    </div>
+  </div>
+  <a class="chip" href="mando.html" style="text-decoration:none">Juego</a>
+  <a class="chip on" href="mando-subasta.html" style="text-decoration:none">Subasta</a>
+  <a class="chip" href="subasta.html" style="text-decoration:none">Panel</a>
+</header>
+
+<main class="mando-main">
+  <section id="app">
+    <div class="cargando"><div><div class="aro"></div>Abriendo el mando…</div></div>
+  </section>
+</main>
+
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="assets/datos.js"></script>
+<script src="assets/nucleo.js"></script>
+<script src="assets/juego.js"></script>
+<script src="assets/subasta-datos.js"></script>
+<script src="assets/subasta-comun.js"></script>
+<script src="assets/mando-subasta.js"></script>
+</body>
+</html>

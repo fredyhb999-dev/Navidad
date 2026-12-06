@@ -795,3 +795,19 @@ body.modo-tv{
 .modo-tv .tv-marco{flex:1;display:flex;flex-direction:column;min-height:0;width:100%}
 .modo-tv .tv-top{padding:14px clamp(20px,4vw,56px) 4px;flex:0 0 auto}
 .modo-tv .sub-tv{flex:1;min-height:0;padding:clamp(14px,3vh,40px) clamp(20px,5vw,80px);align-items:center}
+
+/* Opciones de los selectores legibles en todas las páginas */
+select{color-scheme:light}
+select option{background-color:#fffdf7;color:#2a1b14}
+
+/* Mando de la subasta */
+.mando-estado-texto{
+  font-family:Fraunces,serif;font-size:1.3rem;line-height:1.15;color:var(--cream);
+  padding:6px 4px 0;
+}
+.mando-saldos{display:flex;flex-wrap:wrap;gap:6px}
+.mando-saldo{font-size:.72rem;padding:4px 8px;border-radius:999px;background:rgba(0,0,0,.22);color:rgba(246,236,217,.75)}
+.mando-saldo b{color:var(--gold-2);font-variant-numeric:tabular-nums}
+.mando-carta-detalle{margin-top:12px;padding:10px;border-radius:10px;background:rgba(0,0,0,.2)}
+.mando-carta-detalle select{width:100%;padding:11px;border-radius:10px;border:1px solid rgba(216,168,78,.35);background:#0a241d;color:var(--cream);font:inherit;margin-top:6px}
+.mando-carta-detalle .mando-btn{margin-top:8px}
