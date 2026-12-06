@@ -646,6 +646,7 @@ function pantallaFinal() {
           <tbody>${filas.map((f, i) => `<tr><td>${i + 1} · ${esc(f.nombre)}${f.nombre === yo ? " (tú)" : ""}</td><td>${f.puntos}</td></tr>`).join("")}</table>
       </details>
       ${bloqueCastigo()}
+      <a class="seal" href="puja.html" style="text-decoration:none">Ir a la subasta</a>
       <p class="micro">Gracias por jugar. Nos vemos en la próxima Nochebuena.</p>
     </article>`;
 }

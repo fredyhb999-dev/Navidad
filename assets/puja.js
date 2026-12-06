@@ -31,7 +31,7 @@ function pintar() {
 
   let html;
   if (!S || !S.fase) html = pantallaEsperaSubasta();
-  else if (!yo || !S.cartera[yo]) html = pantallaNombre();
+  else if (!yo || !(yo in S.cartera)) html = pantallaNombre();
   else html = pantalla();
 
   if (html !== ultimoHtml) {
