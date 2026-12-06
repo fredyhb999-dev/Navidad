@@ -183,7 +183,6 @@ const NOMBRES_CONTENIDO = {
 
 const MIN_GENTE = 4;
 const MAX_GENTE = 20;
-const CLAVE_ORG = "ponche2026";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));

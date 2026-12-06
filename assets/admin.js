@@ -9,7 +9,6 @@ let GENTE = {};
 let MISIONES = {};
 let EVENTOS = {};
 let VOTOS = {};
-let autorizado = false;
 let pestana = "juego";
 let ultimoHtml = "";
 let ultimoAviso = null;
@@ -35,8 +34,6 @@ async function iniciar() {
     pintarErrorBase({ ocultarCarga() {} }, store && store.detalle);
     return;
   }
-
-  autorizado = localStorage.getItem("nv_org") === "1";
 
   store.estado((est) => {
     if (!est) {
@@ -75,38 +72,20 @@ async function iniciar() {
 
 function pintar() {
   if (!store) return;
-  if (autorizado && !E) return;
-  if (autorizado && document.activeElement &&
+  if (!E) return;
+  if (document.activeElement &&
       /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) &&
       app().contains(document.activeElement)) {
     return;
   }
 
-  const html = autorizado ? panel() : pantallaClave();
+  const html = panel();
   if (html !== ultimoHtml) {
     app().innerHTML = html;
     ultimoHtml = html;
     enlazar();
   }
   actualizarReloj();
-}
-
-function pantallaClave() {
-  return `
-    <article class="letter" style="margin:20px auto">
-      <div class="exp"><span>Acceso restringido</span><span class="stamp">Confidencial</span></div>
-      <div class="to">
-        <div class="kicker">Panel del organizador</div>
-        <h1>Solo el jefe</h1>
-        <p>Esta pantalla muestra el guion completo y los secretos de la partida.</p>
-      </div>
-      <div class="campo" style="margin-top:14px">
-        <label for="claveOrg">Clave</label>
-        <input id="claveOrg" type="password" autocomplete="current-password" placeholder="Clave del organizador">
-      </div>
-      <button class="seal" id="entrarOrg" type="button">Entrar al panel</button>
-      <p class="micro">La clave está guardada en el código de la página. Si no la recuerdas, búscala en el archivo del proyecto.</p>
-    </article>`;
 }
 
 function panel() {
@@ -463,7 +442,7 @@ function panelMando() {
       <div class="qrwrap" style="margin-top:10px">
         ${svg ? `<div class="qr" style="width:104px;height:104px">${svg}</div>` : ""}
         <div class="qrtext">
-          <b>Escanéalo y pon la clave una vez</b>
+          <b>Escanéalo y abre el mando</b>
           <div class="qrurl">${esc(url)}</div>
         </div>
       </div>
@@ -655,16 +634,6 @@ function enlazar() {
     ultimoHtml = "";
     pintar();
   }));
-
-  const entrar = document.getElementById("entrarOrg");
-  if (entrar) entrar.addEventListener("click", () => {
-    const v = (document.getElementById("claveOrg").value || "").trim();
-    if (v !== CLAVE_ORG) { aviso("Esa no es la clave."); return; }
-    localStorage.setItem("nv_org", "1");
-    autorizado = true;
-    ultimoHtml = "";
-    pintar();
-  });
 
   const form = document.getElementById("formGente");
   if (form) form.addEventListener("submit", (ev) => {

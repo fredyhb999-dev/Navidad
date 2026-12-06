@@ -7,7 +7,6 @@ let S = null;
 let E = null;
 let GENTE = {};
 let VOTOS = {};
-let autorizado = false;
 let ultimoHtml = "";
 let cartaSel = null;
 let objSel = null;
@@ -27,8 +26,6 @@ async function iniciar() {
     return;
   }
 
-  autorizado = localStorage.getItem("nv_org") === "1";
-
   store.subasta((sub) => { S = sub; pintar(); });
   store.estado((est) => { E = est; pintar(); });
   store.gente((todos) => { GENTE = todos || {}; pintar(); });
@@ -39,33 +36,16 @@ async function iniciar() {
 
 function pintar() {
   if (!store) return;
-  if (autorizado && document.activeElement &&
+  if (document.activeElement &&
       /SELECT|INPUT|TEXTAREA/.test(document.activeElement.tagName) &&
       app().contains(document.activeElement)) return;
 
-  const html = !autorizado ? pantallaClave() : panel();
+  const html = panel();
   if (html !== ultimoHtml) {
     app().innerHTML = html;
     ultimoHtml = html;
     enlazar();
   }
-}
-
-function pantallaClave() {
-  return `
-    <article class="letter mando-clave">
-      <div class="exp"><span>Acceso restringido</span><span class="stamp">Subasta</span></div>
-      <div class="to">
-        <div class="kicker">Mando del organizador</div>
-        <h1>Solo el jefe</h1>
-        <p>Pujas, catafixia y cartas, desde el teléfono.</p>
-      </div>
-      <div class="campo" style="margin-top:14px">
-        <label for="claveOrg">Clave</label>
-        <input id="claveOrg" type="password" autocomplete="current-password" placeholder="Clave del organizador">
-      </div>
-      <button class="seal" id="entrarOrg" type="button">Entrar al mando</button>
-    </article>`;
 }
 
 function panel() {
@@ -191,16 +171,6 @@ async function preparar() {
 }
 
 function enlazar() {
-  const entrar = document.getElementById("entrarOrg");
-  if (entrar) entrar.addEventListener("click", () => {
-    const v = (document.getElementById("claveOrg").value || "").trim();
-    if (v !== CLAVE_ORG) { aviso("Esa no es la clave."); return; }
-    localStorage.setItem("nv_org", "1");
-    autorizado = true;
-    ultimoHtml = "";
-    pintar();
-  });
-
   const prepararBtn = document.getElementById("preparar");
   if (prepararBtn) prepararBtn.addEventListener("click", preparar);
 

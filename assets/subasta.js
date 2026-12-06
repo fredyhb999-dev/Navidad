@@ -7,7 +7,6 @@ let E = null;
 let GENTE = {};
 let VOTOS = {};
 let S = null;
-let autorizado = false;
 let ultimoHtml = "";
 let cartaSel = null;
 let objSel = null;
@@ -32,8 +31,6 @@ async function iniciar() {
     return;
   }
 
-  autorizado = esTV || localStorage.getItem("nv_org") === "1";
-
   if (!esTV) {
     store.estado((est) => { E = est; pintar(); });
     store.gente((todos) => { GENTE = todos || {}; pintar(); });
@@ -46,37 +43,17 @@ async function iniciar() {
 
 function pintar() {
   if (!store) return;
-  if (!esTV && autorizado && document.activeElement &&
+  if (!esTV && document.activeElement &&
       /SELECT|INPUT|TEXTAREA/.test(document.activeElement.tagName) &&
       app().contains(document.activeElement)) return;
 
-  let html;
-  if (esTV) html = vistaTV();
-  else if (!autorizado) html = pantallaClave();
-  else html = consola();
+  const html = esTV ? vistaTV() : consola();
 
   if (html !== ultimoHtml) {
     app().innerHTML = html;
     ultimoHtml = html;
     enlazar();
   }
-}
-
-function pantallaClave() {
-  return `
-    <article class="letter" style="margin:20px auto">
-      <div class="exp"><span>Acceso restringido</span><span class="stamp">Subasta</span></div>
-      <div class="to">
-        <div class="kicker">Consola del organizador</div>
-        <h1>Solo el jefe</h1>
-        <p>Aquí se maneja la puja, la catafixia y las cartas.</p>
-      </div>
-      <div class="campo" style="margin-top:14px">
-        <label for="claveOrg">Clave</label>
-        <input id="claveOrg" type="password" autocomplete="current-password" placeholder="Clave del organizador">
-      </div>
-      <button class="seal" id="entrarOrg" type="button">Entrar a la subasta</button>
-    </article>`;
 }
 
 /* ============================ CONSOLA ============================ */
@@ -315,7 +292,7 @@ function panelMandoSub() {
       <div class="qrwrap" style="margin-top:10px">
         ${svg ? `<div class="qr" style="width:104px;height:104px">${svg}</div>` : ""}
         <div class="qrtext">
-          <b>Escanéalo y pon la clave</b>
+          <b>Escanéalo y abre el mando</b>
           <div class="qrurl">${esc(url)}</div>
         </div>
       </div>
@@ -452,16 +429,6 @@ async function conAccion(fn, ok) {
 }
 
 function enlazar() {
-  const entrar = document.getElementById("entrarOrg");
-  if (entrar) entrar.addEventListener("click", () => {
-    const v = (document.getElementById("claveOrg").value || "").trim();
-    if (v !== CLAVE_ORG) { aviso("Esa no es la clave."); return; }
-    localStorage.setItem("nv_org", "1");
-    autorizado = true;
-    ultimoHtml = "";
-    pintar();
-  });
-
   const prepararBtn = document.getElementById("preparar");
   if (prepararBtn) prepararBtn.addEventListener("click", preparar);
 
