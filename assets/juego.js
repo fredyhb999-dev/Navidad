@@ -525,7 +525,7 @@ async function reiniciarJuego(store, estado, contenido, quien) {
 
   await Promise.all(nombres.map(nombre =>
     store.setDoc(COL.gente, claveGente(nombre), {
-      hechos: {}, intentos: {}, castigos: [], tarde: false, mision: null
+      hechos: {}, intentos: {}, castigos: [], tarde: false, mision: null, visto: 0
     }).catch(() => {})
   ));
 
@@ -556,13 +556,13 @@ async function cerrarMisionDe(store, m, estado) {
         return { nombre: quien, puntos: { ...p, mision: (p.mision || 0) + 1 } };
       }).catch(() => {});
     }
-    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida" });
+    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida", partida: (estado && estado.partida) || 0 });
   } else if (m.victima) {
     await store.txDoc(COL.gente, claveGente(m.victima), (d) => {
       const p = d.puntos || {};
       return { nombre: m.victima, puntos: { ...p, atrapado: (p.atrapado || 0) + 1 } };
     }).catch(() => {});
-    store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b });
+    store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b, partida: (estado && estado.partida) || 0 });
   }
   return true;
 }
@@ -578,6 +578,6 @@ async function castigar(store, estado, quien, texto) {
   if (!res) return false;
 
   await store.setEstado({ ultimoCastigo: { quien, texto, at: Date.now() } });
-  store.addEvento({ tipo: "castigo", quien, ronda: (estado && estado.ronda) || 0, puntos: 0, detalle: texto });
+  store.addEvento({ tipo: "castigo", quien, ronda: (estado && estado.ronda) || 0, puntos: 0, detalle: texto, partida: (estado && estado.partida) || 0 });
   return true;
 }

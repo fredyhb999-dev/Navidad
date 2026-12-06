@@ -243,6 +243,11 @@ async function reiniciarPartida() {
     store.borrarDoc(COL.misiones, id).catch(() => {})
   ));
 
+  const enLista = new Set(((E && E.gente) || []).map(claveGente));
+  await Promise.all(Object.keys(GENTE).filter(id => !enLista.has(id)).map(id =>
+    store.borrarDoc(COL.gente, id).catch(() => {})
+  ));
+
   const res = await reiniciarJuego(store, E, C, "mando");
   if (!res) { aviso("Hacen falta al menos " + MIN_GENTE + " invitados."); return; }
   aviso("Partida nueva. Los puntos quedaron como estaban.");

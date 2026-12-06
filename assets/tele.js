@@ -74,8 +74,11 @@ function pintar() {
 function vistaLobby() {
   const url = urlBase() + "index.html";
   const svg = qrSvg(url);
-  const dentro = Object.keys(GENTE).length;
-  const anotados = (E && E.gente || []).length;
+  const anotados = (E && E.gente) || [];
+  const dentro = anotados.filter(n => {
+    const d = GENTE[claveGente(n)] || {};
+    return d.entro || d.visto;
+  }).length;
   document.getElementById("tvEstado").textContent = "En espera";
 
   return `
@@ -86,7 +89,7 @@ function vistaLobby() {
       <div>
         <h1><em>Nochebuena 2026</em>Escanéalo y elige tu nombre</h1>
         <p>Tu carta secreta aparece en el teléfono. Solo tú la ves.</p>
-        <div class="cuenta"><i></i> ${dentro} de ${anotados || "—"} ya entraron</div>
+        <div class="cuenta"><i></i> ${dentro} de ${anotados.length || "—"} ya entraron</div>
         <p class="micro" style="margin-top:14px;max-width:34ch">Cuando el organizador dé la señal, empieza la primera ronda.</p>
       </div>
     </div>`;

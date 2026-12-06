@@ -126,7 +126,10 @@ function cabecera() {
   const fase = !E.fase || E.fase === "lobby" ? "Sin empezar"
     : E.fase === "jugando" ? "En juego"
     : E.fase === "pausa" ? "En pausa" : "Terminado";
-  const conectados = Object.values(GENTE).filter(d => Date.now() - (d.visto || 0) < 120000).length;
+  const conectados = (E.gente || []).filter(n => {
+    const d = GENTE[claveGente(n)] || {};
+    return Date.now() - (d.visto || 0) < 120000;
+  }).length;
   const n = (E.gente || []).length;
   return `
     <div class="admin-head">
@@ -582,7 +585,10 @@ function editorContenido(clave, n) {
 /* ---------- pestaña Registro ---------- */
 
 function vistaRegistro() {
-  const eventos = Object.values(EVENTOS).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 60);
+  const eventos = Object.values(EVENTOS)
+    .filter(e => (e.partida || 0) === (E.partida || 0))
+    .sort((a, b) => (b.at || 0) - (a.at || 0))
+    .slice(0, 60);
   return `
     <div class="grid">
       <section class="panel wide">
@@ -825,9 +831,14 @@ async function comenzar() {
   const guion = construirGuion(nombres, semilla, C);
   const ahora = Date.now();
 
-  await Promise.all(Object.values(GENTE).map(d =>
-    store.setDoc(COL.gente, claveGente(d.nombre), {
-      puntos: {}, hechos: {}, intentos: {}, castigos: [], mision: null
+  const enLista = new Set(nombres.map(claveGente));
+  await Promise.all(Object.keys(GENTE).filter(id => !enLista.has(id)).map(id =>
+    store.borrarDoc(COL.gente, id).catch(() => {})
+  ));
+
+  await Promise.all(nombres.map(nombre =>
+    store.setDoc(COL.gente, claveGente(nombre), {
+      puntos: {}, hechos: {}, intentos: {}, castigos: [], mision: null, visto: 0
     }).catch(() => {})
   ));
 
@@ -882,6 +893,11 @@ async function reiniciarPartida() {
     store.borrarDoc(COL.misiones, id).catch(() => {})
   ));
 
+  const enLista = new Set(((E && E.gente) || []).map(claveGente));
+  await Promise.all(Object.keys(GENTE).filter(id => !enLista.has(id)).map(id =>
+    store.borrarDoc(COL.gente, id).catch(() => {})
+  ));
+
   const res = await reiniciarJuego(store, E, C, "admin");
   if (!res) { aviso("Hacen falta al menos " + MIN_GENTE + " invitados."); return; }
   aviso("Partida nueva. Los puntos quedaron como estaban.");
@@ -895,9 +911,14 @@ async function nuevaPartida() {
   await Promise.all(Object.keys(MISIONES).map(id =>
     store.borrarDoc(COL.misiones, id).catch(() => {})
   ));
-  await Promise.all(Object.values(GENTE).map(d =>
-    store.setDoc(COL.gente, claveGente(d.nombre), {
-      puntos: {}, hechos: {}, intentos: {}, castigos: [], tarde: false
+  const nombres = E.gente || [];
+  const enLista = new Set(nombres.map(claveGente));
+  await Promise.all(Object.keys(GENTE).filter(id => !enLista.has(id)).map(id =>
+    store.borrarDoc(COL.gente, id).catch(() => {})
+  ));
+  await Promise.all(nombres.map(nombre =>
+    store.setDoc(COL.gente, claveGente(nombre), {
+      puntos: {}, hechos: {}, intentos: {}, castigos: [], tarde: false, visto: 0
     }).catch(() => {})
   ));
   await store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, avisoTarde: null, ultimoCastigo: null, cierres: {} });

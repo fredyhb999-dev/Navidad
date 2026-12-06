@@ -791,7 +791,7 @@ async function buscar(nombre) {
     };
   }, true);
 
-  store.addEvento({ tipo: "busqueda", quien: yo, ronda: r.n, puntos: 1, detalle: "era " + r.amigo });
+  store.addEvento({ tipo: "busqueda", quien: yo, ronda: r.n, puntos: 1, detalle: "era " + r.amigo, partida: E.partida || 0 });
   aviso("¡Amigo secreto encontrado! Misión sorteada.");
   pintar();
 }
@@ -813,7 +813,7 @@ async function cumplir(clase) {
   });
 
   if (!res) { aviso("Ya lo habías marcado."); return; }
-  store.addEvento({ tipo: campo, quien: yo, ronda: r.n, puntos: 1, detalle: "" });
+  store.addEvento({ tipo: campo, quien: yo, ronda: r.n, puntos: 1, detalle: "", partida: E.partida || 0 });
   aviso("Anotado: +1 punto.");
   pintar();
 }
@@ -833,7 +833,7 @@ async function cerrarMision(estado) {
   if (estado === "lograda") {
     await sumarMision(m.a);
     await sumarMision(m.b);
-    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida" });
+    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida", partida: E.partida || 0 });
     aviso("Misión cumplida: +1 para cada uno.");
   } else {
     if (m.victima) {
@@ -841,7 +841,7 @@ async function cerrarMision(estado) {
         const puntos = d.puntos || {};
         return { nombre: m.victima, puntos: { ...puntos, atrapado: (puntos.atrapado || 0) + 1 } };
       });
-      store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b });
+      store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b, partida: E.partida || 0 });
     }
     aviso("Los atraparon. Punto para " + (m.victima || "nadie") + ".");
   }
