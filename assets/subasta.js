@@ -53,6 +53,8 @@ function pintar() {
       /SELECT|INPUT|TEXTAREA/.test(document.activeElement.tagName) &&
       app().contains(document.activeElement)) return;
 
+  if (esTV) document.body.classList.toggle("sub-espera", !S || !S.fase || !sbVigente(S, E));
+
   const html = esTV ? vistaTV() : consola();
 
   if (html !== ultimoHtml) {
@@ -325,7 +327,7 @@ function panelAccesosMini() {
 
 function vistaTV() {
   if (!S || !S.fase || !sbVigente(S, E)) {
-    return `<div class="tv-marco">${cabeceraTV()}<div class="sub-tv"><div class="sub-izq"><div class="sub-kicker">Subasta</div><h1>La subasta está por comenzar</h1><p class="sub-pie">Esperen la señal del organizador.</p></div></div></div>`;
+    return `<div class="tv-marco">${cabeceraTV()}<div class="sub-tv"><div class="sub-izq"><div class="sub-kicker">Subasta</div><h1>La subasta está<br>por comenzar</h1><p class="sub-pie">Esperen la señal del organizador.</p></div></div></div>`;
   }
 
   const lote = S.loteActual ? S.lotes[S.loteActual] : null;
