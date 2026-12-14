@@ -62,6 +62,8 @@ function pintar() {
   const titulo = document.getElementById("tvTitulo");
   if (titulo) titulo.textContent = (E && E.titulo) || "Nochebuena 2026";
 
+  document.body.classList.toggle("tv-espera", !E || !E.fase || E.fase === "lobby");
+
   if (!E || !E.fase || E.fase === "lobby") html = vistaLobby();
   else if (E.fase === "final") html = vistaFinal();
   else html = vistaRonda();

@@ -404,15 +404,18 @@ footer{position:relative;z-index:1;text-align:center;font-size:.68rem;letter-spa
 }
 .aviso.on{opacity:1;transform:translate(-50%,0)}
 
-body.tv{overflow:hidden;height:100vh;--santa:clamp(260px,46vh,600px);background:
+body.tv{overflow:hidden;height:100vh;--santa:clamp(340px,92vh,1200px);background:
   radial-gradient(1400px 700px at 50% -10%,rgba(216,168,78,.12),transparent 60%),
   linear-gradient(180deg,rgba(4,24,16,.80),rgba(4,24,16,.72) 50%,rgba(4,24,16,.62)),
   url("fondo-tele.jpg") center/100% 100% no-repeat fixed}
-body.tv .tv-der{background:rgba(0,0,0,.3)}
 .tv-santa{
   position:fixed;left:50%;bottom:0;transform:translateX(-50%);height:var(--santa);width:auto;
   z-index:1;pointer-events:none;
-  filter:drop-shadow(0 26px 45px rgba(0,0,0,.5));
+  filter:drop-shadow(0 18px 50px rgba(0,0,0,.5));
+  transition:filter .4s ease;
+}
+body.tv:not(.tv-espera) .tv-santa{
+  filter:brightness(.46) saturate(.85) blur(1px) drop-shadow(0 18px 50px rgba(0,0,0,.5));
 }
 body.tv.tv-qr-on .tv-santa{display:none}
 .tv-entrada{
@@ -424,8 +427,9 @@ body.tv.tv-qr-on .tv-santa{display:none}
 .tv-qr{
   position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:4vh 4vw;
   background:radial-gradient(58% 58% at 50% 50%,rgba(3,14,10,.6),rgba(3,14,10,0) 72%);
-  animation:aparece .3s ease both;
+  animation:entraQr .3s ease both;
 }
+@keyframes entraQr{from{transform:scale(.97)}to{transform:none}}
 .tv-qr-caja{
   display:flex;align-items:center;gap:clamp(20px,3.4vw,48px);max-width:min(92vw,1020px);
   padding:clamp(22px,3.4vw,40px);border-radius:26px;
@@ -442,6 +446,10 @@ body.tv.tv-qr-on .tv-santa{display:none}
 .tv-qr-texto span{font-size:clamp(.66rem,.95vw,.8rem);color:var(--muted);word-break:break-all}
 .tv-qr-url{font-size:clamp(.8rem,1.2vw,1rem);color:var(--ink-2);font-weight:800;word-break:break-all}
 .tv{height:100vh;display:flex;flex-direction:column;padding:0;position:relative;z-index:2}
+.tv::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(120% 95% at 50% 42%,rgba(4,22,16,0) 26%,rgba(4,22,16,.28) 66%,rgba(3,18,13,.6) 100%);
+}
 .tv .papel{height:46px;flex:0 0 auto}
 .tv .papel i{height:42px}
 .tv-top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px clamp(20px,4vw,56px) 6px}
@@ -450,21 +458,20 @@ body.tv.tv-qr-on .tv-santa{display:none}
 .tv-top .marca .tv-titulo-app{font-size:clamp(1.5rem,3.2vw,2.9rem);line-height:1.02;letter-spacing:.01em}
 .tv-top .marca small{display:block;font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:rgba(246,236,217,.5)}
 .tv-cuerpo{flex:1;display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(18px,3vw,44px);align-items:center;padding:10px clamp(20px,4vw,56px) 26px;min-height:0}
-body.tv .tv-cuerpo{padding-bottom:calc(var(--santa) + 6px)}
-.tv-izq{min-width:0}
+body.tv .tv-izq{min-width:0}
 .tv-ronda{font-size:clamp(.7rem,1.1vw,.85rem);letter-spacing:.24em;text-transform:uppercase;color:var(--gold-2);font-weight:800}
-.tv-titulo{font-family:Fraunces,serif;font-size:clamp(1.6rem,3.4vw,3rem);line-height:1.05;margin:8px 0 10px;color:var(--cream)}
+.tv-titulo{font-family:Fraunces,serif;font-size:clamp(1.6rem,3.4vw,3rem);line-height:1.05;margin:8px 0 10px;color:var(--cream);text-shadow:0 4px 24px rgba(0,0,0,.7)}
 .tv-timer{
   font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
   font-size:clamp(4rem,15vw,13rem);line-height:.85;font-weight:700;
   color:var(--gold-2);font-variant-numeric:tabular-nums;letter-spacing:-.03em;
-  text-shadow:0 0 40px rgba(216,168,78,.22);
+  text-shadow:0 6px 34px rgba(0,0,0,.85),0 0 40px rgba(216,168,78,.22);
 }
 .tv-timer.corto{color:#f3b6ac}
-.tv-pie{font-size:clamp(.8rem,1.2vw,1rem);color:rgba(246,236,217,.6);max-width:34ch}
+.tv-pie{font-size:clamp(.8rem,1.2vw,1rem);color:rgba(246,236,217,.72);max-width:34ch;text-shadow:0 2px 14px rgba(0,0,0,.8)}
 .tv-locura{margin-top:14px;padding:12px 16px;border-left:4px solid var(--gold);background:rgba(0,0,0,.2);border-radius:0 10px 10px 0;font-size:clamp(.85rem,1.3vw,1.05rem);color:rgba(246,236,217,.85);max-width:40ch}
 .tv-locura b{display:block;font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-2);margin-bottom:3px}
-.tv-der{background:rgba(0,0,0,.2);border:1px solid rgba(216,168,78,.22);border-radius:18px;padding:clamp(14px,2vw,24px);min-height:0;display:flex;flex-direction:column}
+.tv-der{background:rgba(3,18,13,.45);border:1px solid rgba(216,168,78,.22);border-radius:18px;padding:clamp(14px,2vw,24px);min-height:0;display:flex;flex-direction:column;backdrop-filter:blur(6px)}
 .tv-score h2{font-family:Fraunces,serif;font-size:1.05rem;margin:0 0 8px;color:var(--gold-2);display:flex;justify-content:space-between}
 .tv-score h2 span{font-family:"Nunito Sans",sans-serif;font-size:.58rem;letter-spacing:.12em;color:rgba(246,236,217,.45)}
 .tv-score ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;overflow:hidden}
@@ -475,15 +482,22 @@ body.tv .tv-cuerpo{padding-bottom:calc(var(--santa) + 6px)}
 .tv-score li.uno{background:rgba(216,168,78,.13);box-shadow:inset 0 0 0 1px rgba(216,168,78,.3)}
 .tv-kicker{font-size:.7rem;letter-spacing:.26em;text-transform:uppercase;color:var(--gold-2);font-weight:800}
 .tv-final{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 6vw}
-body.tv .tv-final{padding-bottom:calc(var(--santa) + 18px)}
+body.tv .tv-final{
+  flex:0 1 auto;align-self:center;margin:auto;width:min(100%,1180px);
+  padding:clamp(20px,3vh,36px) clamp(22px,3vw,48px);
+  background:linear-gradient(160deg,rgba(5,23,17,.96),rgba(5,23,17,.92));
+  border:1px solid rgba(216,168,78,.20);border-radius:26px;
+  backdrop-filter:blur(4px);
+  box-shadow:0 30px 80px rgba(0,0,0,.45);
+}
 .tv-final.completo h1{font-size:clamp(1.9rem,3.6vw,3.2rem)}
 .tv-final.completo p{margin-bottom:16px}
 .tv-final.completo li{padding:7px 16px;font-size:clamp(.95rem,1.5vw,1.15rem)}
 .tv-final ol.doble{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;max-width:min(100%,1040px)}
-.tv-final h1{font-family:Fraunces,serif;font-size:clamp(2.2rem,5vw,4.4rem);margin:0 0 6px;color:var(--gold-2)}
-.tv-final p{font-size:clamp(1rem,1.8vw,1.5rem);color:rgba(246,236,217,.7);margin:0 0 26px}
+.tv-final h1{font-family:Fraunces,serif;font-size:clamp(2.2rem,5vw,4.4rem);margin:0 0 6px;color:var(--gold-2);text-shadow:0 4px 26px rgba(0,0,0,.75)}
+.tv-final p{font-size:clamp(1rem,1.8vw,1.5rem);color:rgba(246,236,217,.8);margin:0 0 26px;text-shadow:0 2px 16px rgba(0,0,0,.8)}
 .tv-final ol{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;width:min(100%,720px)}
-.tv-final li{display:flex;align-items:center;gap:14px;padding:10px 18px;border-radius:12px;background:rgba(255,255,255,.04);font-size:clamp(1rem,1.7vw,1.3rem)}
+.tv-final li{display:flex;align-items:center;gap:14px;padding:10px 18px;border-radius:12px;background:rgba(255,255,255,.055);font-size:clamp(1rem,1.7vw,1.3rem)}
 .tv-final li .p{width:34px;text-align:right;font-size:.7rem;color:rgba(246,236,217,.4);font-weight:800}
 .tv-final li .n{flex:1;text-align:left}
 .tv-final li .v{font-family:Fraunces,serif;color:var(--gold-2);font-size:1.25em}
@@ -491,7 +505,7 @@ body.tv .tv-final{padding-bottom:calc(var(--santa) + 18px)}
 @media (max-width:900px){
   .tv-cuerpo{grid-template-columns:1fr;align-items:start}
   .tv-der{display:none}
-  .tv-santa{height:clamp(150px,28vh,240px)}
+  .tv-santa{height:clamp(220px,62vh,520px)}
   .tv-qr-caja{flex-direction:column;text-align:center}
   .tv-qr-texto p{margin-left:auto;margin-right:auto}
 }
