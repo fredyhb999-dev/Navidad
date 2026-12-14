@@ -9,6 +9,7 @@ let GENTE = {};
 let VOTOS = {};
 let ultimoHtml = "";
 let ultimaRonda = null;
+let ultimoQr = null;
 
 const tvApp = () => document.getElementById("tvApp");
 
@@ -58,6 +59,9 @@ function pintar() {
   if (!store) return;
   let html;
 
+  const titulo = document.getElementById("tvTitulo");
+  if (titulo) titulo.textContent = (E && E.titulo) || "Nochebuena 2026";
+
   if (!E || !E.fase || E.fase === "lobby") html = vistaLobby();
   else if (E.fase === "final") html = vistaFinal();
   else html = vistaRonda();
@@ -66,14 +70,38 @@ function pintar() {
     tvApp().innerHTML = html;
     ultimoHtml = html;
   }
+  pintarQr();
   actualizarReloj();
+}
+
+/* El QR solo sale cuando el organizador lo pide desde el panel. */
+function pintarQr() {
+  const caja = document.getElementById("tvQr");
+  if (!caja) return;
+  const on = !!(E && E.teleQr);
+  if (on === ultimoQr) return;
+  ultimoQr = on;
+
+  if (!on) { caja.innerHTML = ""; return; }
+
+  const url = urlBase() + "index.html";
+  const svg = qrSvg(url);
+  caja.innerHTML = `
+    <div class="tv-qr">
+      <div class="tv-qr-caja">
+        ${svg ? `<div class="qr-grande">${svg}</div>` : `<div class="tv-qr-url">${esc(url)}</div>`}
+        <div class="tv-qr-texto">
+          <b>Escanéalo y elige tu nombre</b>
+          <p>Tu carta secreta aparece en el teléfono. Solo tú la ves.</p>
+          <span>${esc(url)}</span>
+        </div>
+      </div>
+    </div>`;
 }
 
 /* ---------- lobby ---------- */
 
 function vistaLobby() {
-  const url = urlBase() + "index.html";
-  const svg = qrSvg(url);
   const anotados = (E && E.gente) || [];
   const dentro = anotados.filter(n => {
     const d = GENTE[claveGente(n)] || {};
@@ -83,16 +111,14 @@ function vistaLobby() {
 
   return `
     <div class="tv-lobby">
-      <div>
-        ${svg ? `<div class="qr-grande">${svg}</div>` : `<div class="qr-grande" style="display:grid;place-items:center;min-height:220px;color:#2a1b14;font-weight:800;font-size:.8rem">${esc(url)}</div>`}
+      <div class="tv-espera">
+        <span class="tv-kicker">Misión Secreta</span>
+        <h1>La noche está por comenzar</h1>
+        <p>Cada invitado tiene una carta secreta esperando en su teléfono.</p>
+        <p class="tv-nota">El organizador dará la señal para la primera ronda.</p>
       </div>
-      <div>
-        <h1><em>Nochebuena 2026</em>Escanéalo y elige tu nombre</h1>
-        <p>Tu carta secreta aparece en el teléfono. Solo tú la ves.</p>
-        <div class="cuenta"><i></i> ${dentro} de ${anotados.length || "—"} ya entraron</div>
-        <p class="micro" style="margin-top:14px;max-width:34ch">Cuando el organizador dé la señal, empieza la primera ronda.</p>
-      </div>
-    </div>`;
+    </div>
+    <div class="tv-entrada" role="status"><i></i>${dentro} de ${anotados.length || "—"} ya entraron</div>`;
 }
 
 /* ---------- ronda ---------- */

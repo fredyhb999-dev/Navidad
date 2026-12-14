@@ -434,6 +434,12 @@ function panelQR() {
           <div class="qrurl">${esc(url)}</div>
         </div>
       </div>
+      <button class="btn ${E.teleQr ? "gold" : "line"}" id="teleQr" style="margin-top:10px">
+        ${E.teleQr ? "Ocultar QR de la tele" : "Mostrar QR en la tele"}
+      </button>
+      <p class="micro">${E.teleQr
+        ? "El QR y las indicaciones están a la vista en la tele."
+        : "En la tele, el QR y las indicaciones salen solo cuando los pides aquí."}</p>
     </section>`;
 }
 
@@ -441,7 +447,7 @@ function panelTele() {
   return `
     <section class="panel">
       <h2>Pantalla de tele <span>HDMI</span></h2>
-      <p class="lead">Ábrela en la computadora conectada a la tele. Muestra el QR, la ronda, el reloj y el marcador; nunca los secretos.</p>
+      <p class="lead">Ábrela en la computadora conectada a la tele. Muestra el título, la ronda, el reloj y el marcador; nunca los secretos.</p>
       <a class="btn gold" href="${urlTele()}" target="_blank" rel="noopener">Abrir pantalla de tele</a>
       <div class="qrurl" style="margin-top:10px">${esc(urlTele())}</div>
     </section>`;
@@ -772,6 +778,13 @@ function enlazar() {
     aviso("Prueba enviada.");
   });
 
+  const teleQr = document.getElementById("teleQr");
+  if (teleQr) teleQr.addEventListener("click", async () => {
+    const mostrar = !E.teleQr;
+    await store.setEstado({ teleQr: mostrar });
+    aviso(mostrar ? "QR a la vista en la tele." : "QR oculto en la tele.");
+  });
+
   $$("[data-guardar]").forEach(b => b.addEventListener("click", () => guardarContenido(b.dataset.guardar)));
 
   $$("[data-mision-ok]").forEach(b => b.addEventListener("click", () => cerrarMisionAdmin(b.dataset.misionOk, "lograda")));
@@ -868,7 +881,7 @@ async function comenzar() {
     inicio: ahora, finRonda: ahora + minutos * 60000,
     guion, gente: nombres, semilla, partida: ahora,
     campana: null, avisoTarde: null, ultimoCastigo: null, alexa: E.alexa || null,
-    cierres: {}, restantePausa: null
+    cierres: {}, restantePausa: null, teleQr: false
   });
 
   if (await reclamarCampana(store, 1, "admin")) sonarAlexa(E.alexa);

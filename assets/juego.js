@@ -550,7 +550,7 @@ async function reiniciarJuego(store, estado, contenido, quien) {
     guion, semilla, partida: ahora, inicio: ahora,
     finRonda: ahora + minutos * 60000,
     campana: null, cierres: {}, ultimoCastigo: null, avisoTarde: null,
-    restantePausa: null
+    restantePausa: null, teleQr: false
   });
 
   if (await reclamarCampana(store, 1, quien)) sonarAlexa(estado.alexa);
