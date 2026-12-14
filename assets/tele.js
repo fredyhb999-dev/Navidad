@@ -79,6 +79,7 @@ function pintarQr() {
   const caja = document.getElementById("tvQr");
   if (!caja) return;
   const on = !!(E && E.teleQr);
+  document.body.classList.toggle("tv-qr-on", on);
   if (on === ultimoQr) return;
   ultimoQr = on;
 
@@ -91,8 +92,10 @@ function pintarQr() {
       <div class="tv-qr-caja">
         ${svg ? `<div class="qr-grande">${svg}</div>` : `<div class="tv-qr-url">${esc(url)}</div>`}
         <div class="tv-qr-texto">
-          <b>Escanéalo y elige tu nombre</b>
-          <p>Tu carta secreta aparece en el teléfono. Solo tú la ves.</p>
+          <span class="tv-kicker">Misión Secreta</span>
+          <b>La noche está por comenzar</b>
+          <p>Cada invitado tiene una carta secreta esperando en su teléfono.</p>
+          <p class="tv-nota">El organizador dará la señal para la primera ronda.</p>
           <span>${esc(url)}</span>
         </div>
       </div>
@@ -109,16 +112,7 @@ function vistaLobby() {
   }).length;
   document.getElementById("tvEstado").textContent = "En espera";
 
-  return `
-    <div class="tv-lobby">
-      <div class="tv-espera">
-        <span class="tv-kicker">Misión Secreta</span>
-        <h1>La noche está por comenzar</h1>
-        <p>Cada invitado tiene una carta secreta esperando en su teléfono.</p>
-        <p class="tv-nota">El organizador dará la señal para la primera ronda.</p>
-      </div>
-    </div>
-    <div class="tv-entrada" role="status"><i></i>${dentro} de ${anotados.length || "—"} ya entraron</div>`;
+  return `<div class="tv-entrada" role="status"><i></i>${dentro} de ${anotados.length || "—"} ya entraron</div>`;
 }
 
 /* ---------- ronda ---------- */
@@ -270,10 +264,10 @@ function vistaFinal() {
   document.getElementById("tvEstado").textContent = "Fin";
   document.getElementById("tvEstado").className = "pill group";
   return `
-    <div class="tv-final">
+    <div class="tv-final${filas.length > 8 ? " completo" : ""}">
       <h1>¡Feliz Navidad!</h1>
       <p>Así quedó la noche</p>
-      <ol>
+      <ol class="${filas.length > 8 ? "doble" : ""}">
         ${filas.map((f, i) => `
           <li class="${i === 0 ? "uno" : ""}">
             <span class="p">${i + 1}</span>
