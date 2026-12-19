@@ -7,6 +7,8 @@ let E = null;
 let GENTE = {};
 let VOTOS = {};
 let S = null;
+let MISIONES = {};
+let EVENTOS = {};
 let ultimoHtml = "";
 const datosListos = { estado: false, gente: false, votos: false };
 
@@ -227,13 +229,42 @@ function vista() {
       </a>
     </section>
 
-    ${grupos().map(g => `
+    ${grupos().map((g, i) => `
       <section class="menu-grupo">
         <h2>${esc(g.nombre)}</h2>
         <div class="menu-grid">
           ${g.items.map(tarjeta).join("")}
         </div>
-      </section>`).join("")}`;
+      </section>${i === 1 ? bloqueNuevaPartida() : ""}`).join("")}`;
+}
+
+/* ---------- empezar de nuevo ---------- */
+
+function bloqueNuevaPartida() {
+  const terminada = E && E.fase === "final" && S && S.fase === "final" && sbVigente(S, E);
+  if (!terminada) return "";
+  return `
+    <section class="menu-grupo">
+      <h2>Empezar de nuevo</h2>
+      <div class="menu-reinicio">
+        <div>
+          <h3>La noche ya terminó</h3>
+          <p>Deja todo listo para jugar otra vez desde la misión secreta: se borran los puntos, las misiones, los votos y la subasta; tus invitados siguen anotados. Después abre el panel y pulsa «Empezar la partida».</p>
+        </div>
+        <button class="btn gold" id="nuevaPartida" type="button">Nueva partida (borra puntos)</button>
+      </div>
+    </section>`;
+}
+
+async function nuevaPartida() {
+  if (!confirm("¿Empezar una nueva partida desde cero? Se borran los puntos, las misiones, los votos y la subasta. Los invitados se conservan.")) return;
+  await nuevaPartidaDeCero(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
+  aviso("Listo. Abre el panel y pulsa «Empezar la partida».");
+}
+
+function enlazar() {
+  const btn = document.getElementById("nuevaPartida");
+  if (btn) btn.addEventListener("click", nuevaPartida);
 }
 
 function pintar() {
@@ -242,6 +273,7 @@ function pintar() {
   if (html !== ultimoHtml) {
     app().innerHTML = html;
     ultimoHtml = html;
+    enlazar();
   }
 }
 
@@ -257,6 +289,8 @@ async function iniciar() {
   store.estado((est) => { E = est; datosListos.estado = true; mirarSubasta(); pintar(); });
   store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarSubasta(); pintar(); });
   store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarSubasta(); pintar(); });
+  store.misiones((todas) => { MISIONES = todas || {}; });
+  store.eventos((todos) => { EVENTOS = todos || {}; });
   store.subasta((sub) => { S = sub; pintar(); });
 
   setTimeout(pintar, 1500);

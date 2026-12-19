@@ -953,6 +953,15 @@ select option{background-color:#fffdf7;color:#2a1b14}
 .menu-qr[open] summary::before{content:"▾ "}
 .menu-qr .qr{width:118px;height:118px;margin-top:8px}
 .menu-qr .qrurl{margin-top:6px}
+.menu-reinicio{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 22px;
+  padding:16px 18px;border-radius:14px;
+  background:rgba(216,168,78,.08);border:1px solid rgba(216,168,78,.3);
+}
+.menu-reinicio>div{flex:1 1 320px}
+.menu-reinicio h3{font-family:Fraunces,serif;font-size:1.05rem;margin:0 0 4px;color:var(--gold-2)}
+.menu-reinicio p{margin:0;font-size:.78rem;line-height:1.5;color:rgba(246,236,217,.72)}
+.menu-reinicio .btn{flex:0 0 auto}
 @media (max-width:640px){
   .menu-ahora{padding:16px}
   .menu-pill{min-width:0;flex:1 1 100%}

@@ -86,7 +86,8 @@ function panel() {
         <h1>Partida terminada</h1>
         <p>La tabla final ya está en la tele y en el panel.</p>
       </div>
-      <button class="mando-btn wide gold" id="reiniciar" type="button">Volver a jugar</button>`;
+      <button class="mando-btn wide gold" id="reiniciar" type="button">Volver a jugar</button>
+      <button class="mando-btn wide" id="nuevaPartida" type="button">Nueva partida (borra puntos)</button>`;
   }
   return mando();
 }
@@ -208,9 +209,20 @@ function enlazar() {
 
   const reiniciar = document.getElementById("reiniciar");
   if (reiniciar) reiniciar.addEventListener("click", reiniciarPartida);
+
+  const nuevaPartida = document.getElementById("nuevaPartida");
+  if (nuevaPartida) nuevaPartida.addEventListener("click", nuevaPartidaDeCeroMando);
 }
 
 /* ---------- acciones ---------- */
+
+const CONFIRMAR_NUEVA = "¿Empezar una nueva partida desde cero? Se borran los puntos, las misiones, los votos y la subasta. Los invitados se conservan.";
+
+async function nuevaPartidaDeCeroMando() {
+  if (!confirm(CONFIRMAR_NUEVA)) return;
+  await nuevaPartidaDeCero(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
+  aviso("Listo. Abre el panel y pulsa «Empezar la partida».");
+}
 
 async function reiniciarPartida() {
   if (!confirm("¿Empezar otra partida con las mismas personas? Los puntos se conservan.")) return;

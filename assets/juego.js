@@ -483,6 +483,25 @@ async function limpiarVestigios(store, estado, gente, misiones, votos, eventos) 
   ]);
 }
 
+/* Empieza de cero: borra puntos y vestigios, conserva invitados y deja todo
+   listo en «Preparar la partida» para pulsar «Empezar la partida» en el panel. */
+async function nuevaPartidaDeCero(store, estado, gente, misiones, votos, eventos) {
+  const nombres = (estado && estado.gente) || [];
+  /* Primero se cierra la noche: así nadie vuelve a armar la subasta de la partida vieja. */
+  await store.setEstado({
+    fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null,
+    avisoTarde: null, ultimoCastigo: null, cierres: {}, restantePausa: null,
+    teleQr: false
+  });
+  await limpiarVestigios(store, estado, gente, misiones, votos, eventos);
+  await Promise.all(nombres.map(nombre =>
+    store.setDoc(COL.gente, claveGente(nombre), {
+      puntos: {}, hechos: {}, intentos: {}, castigos: [], mision: null,
+      visto: 0, tarde: false, rondaEntrada: 0
+    }).catch(() => {})
+  ));
+}
+
 async function alternarFase(store) {
   return store.txEstado((est) => {
     if (est.fase === "jugando") {

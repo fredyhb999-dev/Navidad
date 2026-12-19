@@ -929,14 +929,7 @@ async function reiniciarPartida() {
 
 async function nuevaPartida() {
   if (!confirm("Esto borra los puntos y vuelve al inicio. ¿Seguir?")) return;
-  const nombres = E.gente || [];
-  await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
-  await Promise.all(nombres.map(nombre =>
-    store.setDoc(COL.gente, claveGente(nombre), {
-      puntos: {}, hechos: {}, intentos: {}, castigos: [], tarde: false, rondaEntrada: 0, visto: 0
-    }).catch(() => {})
-  ));
-  await store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, avisoTarde: null, ultimoCastigo: null, cierres: {}, restantePausa: null });
+  await nuevaPartidaDeCero(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
   pestana = "juego";
   ultimoHtml = "";
   aviso("Listo para una nueva partida.");

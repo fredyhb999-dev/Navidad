@@ -6,7 +6,9 @@ let store = null;
 let S = null;
 let E = null;
 let GENTE = {};
+let MISIONES = {};
 let VOTOS = {};
+let EVENTOS = {};
 let ultimoHtml = "";
 let cartaSel = null;
 let objSel = null;
@@ -30,7 +32,9 @@ async function iniciar() {
   store.subasta((sub) => { S = sub; pintar(); });
   store.estado((est) => { E = est; datosListos.estado = true; mirarSubasta(); pintar(); });
   store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarSubasta(); pintar(); });
+  store.misiones((todas) => { MISIONES = todas || {}; });
   store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarSubasta(); pintar(); });
+  store.eventos((todos) => { EVENTOS = todos || {}; });
 
   setTimeout(pintar, 1500);
 }
@@ -52,7 +56,9 @@ function pintar() {
 function panel() {
   if (!S || !S.fase || !sbVigente(S, E)) return pantallaPreparar();
   if (S.fase === "final") {
-    return `<div class="mando-vacio"><h1>Subasta terminada</h1><p>El reparto final ya está en la tele.</p></div>`;
+    return `
+      <div class="mando-vacio"><h1>Subasta terminada</h1><p>El reparto final ya está en la tele.</p></div>
+      <button class="mando-btn wide" id="nuevaPartida" type="button">Nueva partida (borra puntos)</button>`;
   }
   return mando();
 }
@@ -231,6 +237,15 @@ function enlazar() {
     if (!quien || !clave) return;
     accion(() => sbEnviarCarta(store, quien, clave), "Carta enviada en secreto.");
   });
+
+  const nuevaPartida = document.getElementById("nuevaPartida");
+  if (nuevaPartida) nuevaPartida.addEventListener("click", nuevaPartidaDeCeroMando);
+}
+
+async function nuevaPartidaDeCeroMando() {
+  if (!confirm("¿Empezar una nueva partida desde cero? Se borran los puntos, las misiones, los votos y la subasta. Los invitados se conservan.")) return;
+  await nuevaPartidaDeCero(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
+  aviso("Listo. Abre el panel y pulsa «Empezar la partida».");
 }
 
 iniciar();
