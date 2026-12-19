@@ -13,6 +13,8 @@ let pestana = "juego";
 let ultimoHtml = "";
 let ultimoAviso = null;
 let ordenarTimer = null;
+let contenidoListo = false;
+let especialAgotadaAdmin = null;
 const datosListos = { estado: false, gente: false, votos: false };
 
 const app = () => document.getElementById("app");
@@ -52,11 +54,18 @@ async function iniciar() {
     }
     E = est;
     datosListos.estado = true;
+    if (contenidoListo && necesitaRondaEspecial(E)) asegurarRondaEspecial(store, C).catch(() => {});
+    reconciliarAvisoRonda(store, E);
     mirarCierreAdmin();
     mirarSubasta();
     pintar();
   });
-  store.contenido((doc) => { if (doc && doc.listas) C = doc.listas; pintar(); });
+  store.contenido((doc) => {
+    C = contenidoDeDoc(doc);
+    contenidoListo = true;
+    if (necesitaRondaEspecial(E)) asegurarRondaEspecial(store, C).catch(() => {});
+    pintar();
+  });
   store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarCierreAdmin(); mirarSubasta(); pintar(); });
   store.misiones((todas) => { MISIONES = todas || {}; pintar(); });
   store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarCierreAdmin(); mirarSubasta(); pintar(); });
@@ -66,7 +75,7 @@ async function iniciar() {
   });
 
   ordenarTimer = setInterval(() => {
-    if (E && E.fase === "jugando" && Date.now() >= (E.finRonda || 0)) {
+    if (E && E.fase === "jugando" && relojAgotado(E) && !esRondaEspecial(rondaDe(E, E.ronda))) {
       avanzarSiToca(store, E, "admin");
     }
     if (E && E.avisoTarde) acomodarTarde();
@@ -152,7 +161,7 @@ function vistaLobby() {
     <div class="grid">
       <section class="panel wide">
         <h2>Preparar la partida <span>Paso 1</span></h2>
-        <p class="lead">Anota a todos, revisa el contenido y arranca. Las rondas avanzan solas.</p>
+        <p class="lead">Anota a todos, revisa el contenido y arranca. Las rondas normales avanzan solas; las especiales esperan a su botón.</p>
         <div class="fila">
           <div class="campo" style="max-width:220px">
             <label for="minutos">Minutos por ronda</label>
@@ -168,7 +177,7 @@ function vistaLobby() {
         </div>
         <p class="micro">${n < MIN_GENTE
           ? `Faltan invitados: se juega con ${MIN_GENTE} como mínimo.`
-          : `${n} invitados · ${2 * n + 3} rondas · ${n} búsquedas, ${n} retos y 3 votaciones.`}</p>
+          : `${n} invitados · ${2 * n + 5} rondas · ${n} búsquedas, ${n} retos, 3 votaciones y 2 rondas especiales (preguntas abiertas y castigos).`}</p>
         ${falta.length
           ? `<div class="warnbox" style="margin-top:10px">Antes de empezar, agrega contenido: ${falta.map(f => `${f.falta} ${f.nombre.toLowerCase()}`).join(", ")}.</div>`
           : `<p class="micro" style="color:#7ee0b4">Contenido suficiente${n ? " para " + n + " invitados" : ""}.</p>`}
@@ -185,13 +194,14 @@ function vistaLobby() {
 
 function vistaMarcha() {
   const r = rondaDe(E, E.ronda);
+  const especial = esRondaEspecial(r);
   return `
     <div class="controls">
       <button class="btn ${E.fase === "pausa" ? "gold" : ""}" id="pausar">
         ${E.fase === "pausa" ? "Reanudar" : "Pausar"}
       </button>
       <button class="btn" id="anterior" ${E.ronda <= 1 ? "disabled" : ""}>← Ronda anterior</button>
-      <button class="btn" id="siguiente">Siguiente ronda →</button>
+      <button class="btn" id="siguiente" ${especial ? "disabled" : ""}>Siguiente ronda →</button>
       <button class="btn" id="mas2">+2 min</button>
       <button class="btn" id="mas5">+5 min</button>
       <button class="btn" id="campana">🔔 Tocar campana</button>
@@ -201,6 +211,8 @@ function vistaMarcha() {
 
     <div class="grid">
       ${esRondaDeVoto(r) ? panelVoto(r) : ""}
+      ${esRondaAbierta(r) ? panelAbierta(r) : ""}
+      ${esRondaCastigos(r) ? panelCastigosRonda(r) : ""}
       <section class="panel wide">
         <h2>Ronda ${E.ronda} de ${totalRondas()} <span>${etiquetaLarga(r)}</span></h2>
         <p class="lead">${descripcionRonda(r)}</p>
@@ -235,11 +247,11 @@ function vistaFinal() {
         <h2>Fin de la partida <span>Resultados</span></h2>
         <div class="tablewrap">
           <table class="tabla">
-            <thead><tr><th>#</th><th>Invitado</th><th>Búsquedas</th><th>Misiones</th><th>Atrapó</th><th>Títulos</th><th>Total</th></tr></thead>
+            <thead><tr><th>#</th><th>Invitado</th><th>Búsquedas</th><th>Misiones</th><th>Atrapó</th><th>Preguntas abiertas</th><th>Castigos en ronda</th><th>Títulos</th><th>Total</th></tr></thead>
             <tbody>${filas.map((f, i) => {
               const d = desglosePuntos(GENTE[claveGente(f.nombre)]);
               const titulos = titulosDe(f.nombre, E, VOTOS);
-              return `<tr><td>${i + 1}</td><td>${esc(f.nombre)}</td><td>${d.busqueda}</td><td>${d.mision}</td><td>${d.atrapado}</td><td>${titulos.length || "—"}</td><td><b>${f.puntos}</b></td></tr>`;
+              return `<tr><td>${i + 1}</td><td>${esc(f.nombre)}</td><td>${d.busqueda}</td><td>${d.mision}</td><td>${d.atrapado}</td><td>${d.abierta}</td><td>${d.castigosRonda}</td><td>${titulos.length || "—"}</td><td><b>${f.puntos}</b></td></tr>`;
             }).join("")}</tbody>
           </table>
         </div>
@@ -380,11 +392,76 @@ function panelVoto(r) {
     </section>`;
 }
 
+function panelAbierta(r) {
+  const ab = E.abierta;
+  const activa = ab && ab.ronda === E.ronda && (ab.partida || 0) === (E.partida || 0);
+  if (!activa) {
+    return `
+      <section class="panel">
+        <h2>Preguntas abiertas <span>Preparando</span></h2>
+        <p class="micro">La ronda se prepara en un momento.</p>
+      </section>`;
+  }
+  const orden = Array.isArray(ab.orden) ? ab.orden : [];
+  const actual = orden[ab.turno] || null;
+  const agotada = relojAgotado(E);
+  return `
+    <section class="panel">
+      <h2>Preguntas abiertas <span>Turno ${Math.min((ab.turno || 0) + 1, orden.length)} de ${orden.length}</span></h2>
+      <p class="lead">Se hace una pregunta a la vez y todos contestan en voz alta, en el orden que marca la app. La persona en turno pulsa «Ya contesté» en su celular y pasa la siguiente; cuando terminan todos, cambia la pregunta. Aquí no se salta la ronda.</p>
+      <div class="castigo"><em>${esc(textoPreguntaAbierta(C, ab))}</em><b>${actual ? esc(actual) : "—"}</b></div>
+      <p class="micro" style="margin-top:8px">${agotada
+        ? (actual ? `Se acabó el tiempo: la ronda espera a que ${esc(actual)} pulse «Ya contesté».` : "Se acabó el tiempo: cerrando la ronda.")
+        : actual ? `Contesta ${esc(actual)}; al pulsar «Ya contesté» sigue la siguiente persona.` : "Eligiendo turno."}</p>
+      <ul class="abierta-orden">
+        ${orden.map((n, i) => `<li class="${i < ab.turno ? "hecho" : i === ab.turno ? "ahora" : ""}">
+          <span>${i + 1}</span><b>${esc(n)}</b>
+          <em>${i < ab.turno ? "Ya contestó" : i === ab.turno ? (agotada ? "En turno · esperando" : "En turno") : "En espera"}</em>
+        </li>`).join("")}
+      </ul>
+      <p class="micro">Al cerrar, todos reciben +3 puntos por honestidad y falta de decoro.</p>
+    </section>`;
+}
+
+function textoBloqueoCastigo(cr) {
+  if (!cr || !cr.quien) return "";
+  const falta = faltaBloqueoCastigo(cr);
+  const agotada = E ? relojAgotado(E) : false;
+  if (agotada) {
+    return falta > 0
+      ? `Se acabó el tiempo. El botón de ${cr.quien} se desbloquea en ${fmtReloj(falta)} y la ronda espera a que pulse «Ya lo hice».`
+      : `Se acabó el tiempo. La ronda espera a que ${cr.quien} pulse «Ya lo hice».`;
+  }
+  if (falta > 0) return `El botón de ${cr.quien} está bloqueado: faltan ${fmtReloj(falta)}.`;
+  return `${cr.quien} ya puede pulsar «Ya lo hice» en su celular.`;
+}
+
+function panelCastigosRonda(r) {
+  const cr = E.castigoRonda;
+  const activo = cr && cr.ronda === E.ronda && (cr.partida || 0) === (E.partida || 0);
+  if (!activo) {
+    return `
+      <section class="panel">
+        <h2>Ronda de castigos <span>Preparando</span></h2>
+        <p class="micro">La ronda se prepara en un momento.</p>
+      </section>`;
+  }
+  return `
+    <section class="panel">
+      <h2>Ronda de castigos <span>${cr.serial ? "Asignación " + cr.serial : "Al azar"}</span></h2>
+      <p class="lead">Un castigo rápido al azar por persona, sin repetir hasta que pasen todas. La persona asignada lo hace y pulsa «Ya lo hice» en su celular; su botón queda bloqueado 1 minuto. Aquí no se salta la ronda.</p>
+      <div class="castigo"><em>${esc(textoCastigoRonda(C, cr))}</em><b>${esc(cr.quien || "—")}</b></div>
+      <p class="micro" id="castigoLock" style="margin-top:8px">${esc(textoBloqueoCastigo(cr))}</p>
+      ${Array.isArray(cr.ya) && cr.ya.length ? `<p class="micro">Ya pasaron por castigo en este ciclo: ${cr.ya.map(esc).join(", ")}.</p>` : ""}
+      <p class="micro">Al cerrar la ronda, todos reciben +3 puntos por su buen y ridículo desempeño.</p>
+    </section>`;
+}
+
 function panelCastigos() {
   return `
     <section class="panel">
       <h2>Castigos <span>Al azar o a dedo</span></h2>
-      <p class="lead">Se avisan en la carta del invitado, sin restar puntos.</p>
+      <p class="lead">Se avisan en la carta del invitado, sin restar puntos. El sorteo respeta el historial: primero lo de la familia sin usar, luego lo actual y al final lo ya usado. Los rápidos también salen en la ronda de castigos; los largos solo se mandan desde aquí.</p>
       ${E.ultimoCastigo ? `<div class="castigo"><em>${esc(E.ultimoCastigo.texto)}</em><b>${esc(E.ultimoCastigo.quien)}</b></div>` : ""}
       <button class="btn" id="castigoAzar" style="margin-top:8px">🎲 Sortear castigo</button>
       <div class="fila" style="margin-top:8px">
@@ -525,12 +602,25 @@ function panelGuion() {
       <div class="tablewrap">
         <table class="script">
           <thead><tr><th>#</th><th>Tipo</th><th>Quién</th><th>Asignación</th></tr></thead>
-          <tbody>${rondas.map(r => `<tr class="${r.n === E.ronda ? "now" : ""}">
+          <tbody>${rondas.map(r => {
+            const clasePill = r.tipo === "busqueda" ? "search"
+              : r.tipo === "personal" ? "person"
+              : r.tipo === "voto" ? "vote"
+              : r.tipo === "abierta" ? "open"
+              : r.tipo === "castigos" ? "punish" : "group";
+            const nombrePill = r.tipo === "busqueda" ? "Búsqueda"
+              : r.tipo === "personal" ? "Personal"
+              : r.tipo === "voto" ? "Votación"
+              : r.tipo === "abierta" ? "Preguntas abiertas"
+              : r.tipo === "castigos" ? "Castigos" : "Grupo";
+            const quien = r.tipo === "busqueda" ? r.busca : "Todos";
+            return `<tr class="${r.n === E.ronda ? "now" : ""}">
             <td><b>${r.n}</b></td>
-            <td><span class="pill ${r.tipo === "busqueda" ? "search" : r.tipo === "personal" ? "person" : r.tipo === "voto" ? "vote" : "group"}">${r.tipo === "busqueda" ? "Búsqueda" : r.tipo === "personal" ? "Personal" : r.tipo === "voto" ? "Votación" : "Grupo"}</span></td>
-            <td class="name">${esc(r.tipo === "busqueda" ? r.busca : "Todos")}</td>
+            <td><span class="pill ${clasePill}">${nombrePill}</span></td>
+            <td class="name">${esc(quien)}</td>
             <td>${textoAsignacion(r)}</td>
-          </tr>`).join("")}</tbody>
+          </tr>`;
+          }).join("")}</tbody>
         </table>
       </div>
     </section>`;
@@ -541,6 +631,8 @@ function etiquetaLarga(r) {
   if (r.tipo === "busqueda") return "búsqueda · " + (r.modo === "locura" ? "locura" : "pregunta");
   if (r.tipo === "personal") return "retos personales";
   if (r.tipo === "voto") return "votación · " + String(NOMBRES_VOTO[r.clase] || "").toLowerCase();
+  if (r.tipo === "abierta") return "preguntas abiertas";
+  if (r.tipo === "castigos") return "ronda de castigos";
   return "reto de grupo";
 }
 
@@ -555,6 +647,12 @@ function descripcionRonda(r) {
   if (r.tipo === "voto") {
     return "Todos votan en secreto desde el celular, una persona por categoría. Al último voto se revelan los resultados en la tele y en cada teléfono.";
   }
+  if (r.tipo === "abierta") {
+    return "Ronda fija: se hace una pregunta abierta a la vez y todos contestan en voz alta, en el orden que marca la app. Cada quien pulsa «Ya contesté» al terminar. Si se acaba el tiempo, la ronda espera a la persona en turno; no se salta desde el panel. Al cerrar, todos reciben +3 puntos por honestidad y falta de decoro.";
+  }
+  if (r.tipo === "castigos") {
+    return "Ronda fija: un castigo rápido al azar por persona, sin repetir hasta que pasen todas. La persona asignada lo hace y pulsa «Ya lo hice»; su botón se desbloquea al minuto. Si se acaba el tiempo, la ronda espera a la persona en turno; no se salta desde el panel. Al cerrar, todos reciben +3 puntos por su buen y ridículo desempeño.";
+  }
   return (C.grupales[r.grupal] || "");
 }
 
@@ -562,6 +660,8 @@ function textoAsignacion(r) {
   if (r.tipo === "busqueda") return `Busca a <b>${esc(r.amigo)}</b> · ${r.modo === "locura" ? "locura" : "pregunta"}${r.tardia ? " · tarde" : ""}`;
   if (r.tipo === "personal") return "Reto personal distinto";
   if (r.tipo === "voto") return `${(r.categorias || []).length} categorías · ${(r.categorias || []).slice(0, 3).map(esc).join(", ")}…`;
+  if (r.tipo === "abierta") return "Pregunta sorpresa · contestan por turnos";
+  if (r.tipo === "castigos") return "Castigo rápido al azar · sin repetir hasta que pasen todas";
   return esc((C.grupales[r.grupal] || "").slice(0, 46)) + "…";
 }
 
@@ -575,34 +675,77 @@ function vistaGente() {
 
 function vistaContenido() {
   const n = (E.gente || []).length || MIN_GENTE;
+  const claves = Object.keys(NECESITA).concat(["castigosLargos"]);
   return `
     <section class="panel wide">
       <h2>Contenido de la fiesta <span>${n} invitados</span></h2>
-      <p class="lead">Una actividad por línea. Se guarda en la base y todos los teléfonos la leen al instante.</p>
+      <p class="lead">Una actividad por línea. Se guarda en la base y todos los teléfonos la leen al instante. Las propuestas de la familia van primero en cada lista y se usan antes que las actuales.</p>
       ${faltantes(C, n).length
         ? `<div class="warnbox">Faltan: ${faltantes(C, n).map(f => `<b>${f.falta} ${f.nombre.toLowerCase()}</b>`).join(", ")}.</div>`
         : `<p class="micro" style="color:#7ee0b4">Contenido suficiente${n ? " para " + n + " invitados" : ""}.</p>`}
     </section>
-    ${Object.keys(NECESITA).map(k => editorContenido(k, n)).join("")}`;
+    ${panelHistorial()}
+    ${claves.map(k => editorContenido(k, n)).join("")}`;
+}
+
+function itemsDeHistorial(clave) {
+  if (clave === "castigos") return (C.castigos || []).concat(C.castigosLargos || []);
+  return C[clave] || [];
+}
+
+function panelHistorial() {
+  const usados = normalizarUsados(E && E.usados);
+  const filas = Object.keys(NECESITA).map(k => {
+    const items = itemsDeHistorial(k);
+    const clavesItems = new Set(items.map(claveItem));
+    const usadas = (usados[k] || []).filter(cl => clavesItems.has(cl)).length;
+    return {
+      nombre: k === "castigos" ? "Castigos (rápidos y largos)" : NOMBRES_CONTENIDO[k],
+      usadas,
+      total: items.length
+    };
+  });
+  const totalUsadas = filas.reduce((t, f) => t + f.usadas, 0);
+  return `
+    <section class="panel wide">
+      <h2>Actividades ya usadas <span>No se repiten hasta agotarlas</span></h2>
+      <p class="lead">El juego recuerda lo que ya salió. Primero usa lo de la familia que no ha salido, luego lo actual y solo al final repite lo más antiguo. El historial se conserva entre partidas hasta que lo borres aquí.</p>
+      <div class="counts">
+        ${filas.map(f => `<div><span class="k">${esc(f.nombre)}</span><b>${f.usadas} <em>de ${f.total}</em></b></div>`).join("")}
+      </div>
+      <button class="btn line" data-limpiar-usados style="margin-top:10px" ${totalUsadas ? "" : "disabled"}>Borrar historial de usadas</button>
+      <p class="micro">${totalUsadas ? `Hay ${totalUsadas} actividades marcadas como usadas.` : "Todavía no hay actividades usadas."} Borrarlo no cambia las rondas ya armadas de la partida en curso.</p>
+    </section>`;
 }
 
 function editorContenido(clave, n) {
   const lista = C[clave] || [];
-  const pide = NECESITA[clave](n);
+  const pide = NECESITA[clave] ? NECESITA[clave](n) : null;
   const texto = clave === "preguntas"
     ? lista.map(p => p[0] + " || " + p[1]).join("\n")
-    : lista.join("\n");
+    : clave === "misiones"
+      ? lista.map(m => Array.isArray(m) ? m[0] + " || " + m[1] : String(m)).join("\n")
+      : lista.join("\n");
+  const pista = clave === "preguntas"
+    ? "Formato: pregunta || frase que mete el amigo secreto."
+    : clave === "misiones"
+      ? "Formato: nombre || descripción de la misión."
+      : clave === "abiertas"
+      ? "Una pregunta por línea. Se usan en la ronda fija de preguntas abiertas."
+      : clave === "castigos"
+        ? "Una por línea. Deben poder cumplirse rápido: son las que salen en la ronda de castigos y también las manuales."
+        : clave === "castigosLargos"
+          ? "Una por línea. Solo se mandan desde el panel; no salen en la ronda de castigos."
+          : "Una por línea. Los vacíos se ignoran.";
   return `
     <section class="panel editor">
       <header>
         <b>${NOMBRES_CONTENIDO[clave]}</b>
-        <span class="cuenta ${lista.length >= pide ? "ok" : "falta"}">${lista.length} de ${pide}</span>
+        <span class="cuenta ${pide === null || lista.length >= pide ? "ok" : "falta"}">${pide === null ? lista.length + " actividades" : lista.length + " de " + pide}</span>
       </header>
       <div class="campo">
         <textarea id="ed-${clave}" spellcheck="true" data-clave="${clave}">${esc(texto)}</textarea>
-        <p class="pista">${clave === "preguntas"
-          ? "Formato: pregunta || frase que mete el amigo secreto."
-          : "Una por línea. Los vacíos se ignoran."}</p>
+        <p class="pista">${pista}</p>
       </div>
       <button class="btn gold" data-guardar="${clave}" style="margin-top:8px">Guardar</button>
     </section>`;
@@ -648,7 +791,9 @@ function textoEvento(e) {
     grupal: "cumplió el reto de grupo",
     mision: "cerró una misión en pareja",
     atrapado: "atrapó a una pareja",
-    castigo: "recibió un castigo"
+    castigo: "recibió un castigo",
+    abierta: "contestó las preguntas abiertas",
+    castigoRonda: "cumplió su castigo de ronda"
   }[e.tipo] || e.tipo;
   return esc(t) + (e.detalle ? ` · ${esc(e.detalle)}` : "") + (e.puntos ? ` · +${e.puntos}` : "");
 }
@@ -668,9 +813,19 @@ function qrSvg(texto) {
 /* ---------- reloj ---------- */
 
 function actualizarReloj() {
+  if (!E) return;
   const el = document.getElementById("relojAdmin");
-  if (!el || !E) return;
-  el.textContent = fmtReloj(restanteRonda(E));
+  if (el) el.textContent = fmtReloj(restanteRonda(E));
+  const lock = document.getElementById("castigoLock");
+  if (lock) lock.textContent = textoBloqueoCastigo(E.castigoRonda);
+  const r = rondaDe(E, E.ronda);
+  const especial = esRondaEspecial(r);
+  const clave = especial ? `${E.ronda}|${relojAgotado(E) ? 1 : 0}` : "";
+  if (clave !== especialAgotadaAdmin) {
+    const antes = especialAgotadaAdmin;
+    especialAgotadaAdmin = clave;
+    if (especial && antes !== null && antes !== clave) pintar();
+  }
 }
 
 /* ---------- enlaces ---------- */
@@ -745,7 +900,11 @@ function enlazar() {
   if (volver) volver.addEventListener("click", async () => {
     if (!confirm("¿Volver al inicio? Se conservan los puntos.")) return;
     await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
-    await store.setEstado({ fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null, avisoTarde: null, ultimoCastigo: null, cierres: {}, restantePausa: null });
+    await store.setEstado({
+      fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null,
+      avisoTarde: null, ultimoCastigo: null, cierres: {}, restantePausa: null,
+      abierta: null, castigoRonda: null, avisoRonda: null
+    });
     aviso("De vuelta al inicio. Los puntos siguen ahí.");
   });
 
@@ -753,16 +912,26 @@ function enlazar() {
   if (azar) azar.addEventListener("click", () => {
     const gente = Object.values(GENTE);
     if (!gente.length) { aviso("Todavía no hay invitados registrados."); return; }
+    const sel = elegirCastigoManual(C, usadosConGuion(E.usados, E.guion));
+    if (!sel) { aviso("No hay castigos en el contenido."); return; }
     const quien = elegir(gente).nombre;
-    aplicarCastigo(quien, elegir(C.castigos));
+    aplicarCastigo(quien, sel.texto);
   });
 
   const especial = document.getElementById("castigoEspecial");
   if (especial) especial.addEventListener("click", () => {
     const quien = document.getElementById("castigoQuien").value;
     if (!quien) { aviso("Elige a quién."); return; }
-    aplicarCastigo(quien, elegir(C.castigos));
+    const sel = elegirCastigoManual(C, usadosConGuion(E.usados, E.guion));
+    if (!sel) { aviso("No hay castigos en el contenido."); return; }
+    aplicarCastigo(quien, sel.texto);
   });
+
+  $$("[data-limpiar-usados]").forEach(b => b.addEventListener("click", async () => {
+    if (!confirm("¿Borrar el historial de actividades usadas? Volverán a poder salir desde el principio.")) return;
+    await store.setEstado({ usados: {} });
+    aviso("Historial de usadas borrado.");
+  }));
 
   const guardarAlexa = document.getElementById("guardarAlexa");
   if (guardarAlexa) guardarAlexa.addEventListener("click", async () => {
@@ -834,14 +1003,41 @@ async function acomodarTarde() {
     const guion = est.guion;
     if (!guion) return { avisoTarde: null };
     if (guion.rondas.some(r => r.busca === nombre)) return { avisoTarde: null };
-    const rondas = guion.rondas.concat([rondaTardia(guion.rondas.length + 1, nombre, est.gente, C)]);
+
+    let usados = usadosConGuion(est.usados, guion);
+    const rondas = guion.rondas.map(r => ({
+      ...r,
+      retos: r.retos ? { ...r.retos } : r.retos,
+      marca: r.marca ? { ...r.marca } : r.marca
+    }));
+
     const desde = est.ronda + 1;
     rondas.forEach((r) => {
-      if (r.tipo === "personal" && r.n >= desde && r.retos[nombre] === undefined) {
-        r.retos[nombre] = Math.floor(Math.random() * C.retos.length);
-      }
+      if (r.tipo !== "personal" || r.n < desde || !r.retos || r.retos[nombre] !== undefined) return;
+      const sel = elegirItemDe("retos", C, usados, { rng: Math.random });
+      if (!sel) return;
+      r.retos[nombre] = sel.indice;
+      usados = marcarEnUsados(usados, "retos", [sel.clave]);
+      r.marca = anotarEnMarca(r.marca, "retos", [sel.clave]);
     });
-    return { guion: { rondas, total: rondas.length }, avisoTarde: null };
+
+    const nueva = rondaTardia(rondas.length + 1, nombre, est.gente, C, usados);
+    if (nueva) rondas.push(nueva);
+
+    const patch = { guion: { rondas, total: rondas.length }, avisoTarde: null };
+
+    /* Si la ronda de preguntas abiertas está corriendo y aún hay tiempo, entra a la fila. */
+    const ab = est.abierta;
+    if (ab && ab.ronda === est.ronda && (ab.partida || 0) === (est.partida || 0) &&
+        !relojAgotado(est) && Array.isArray(ab.orden) &&
+        !ab.orden.includes(nombre) && ab.turno < ab.orden.length) {
+      const orden = ab.orden.slice();
+      const desdeTurno = Math.min(orden.length, (ab.turno || 0) + 1);
+      const pos = desdeTurno + Math.floor(Math.random() * (orden.length - desdeTurno + 1));
+      orden.splice(pos, 0, nombre);
+      patch.abierta = { ...ab, orden };
+    }
+    return patch;
   });
 
   if (res) {
@@ -864,7 +1060,8 @@ async function comenzar() {
   const titulo = ((document.getElementById("titulo") || {}).value || E.titulo || "Nochebuena 2026").trim();
   const rondasSubasta = Math.min(3, Math.max(1, Number((document.getElementById("rondasSubasta") || {}).value) || E.rondasSubasta || 1));
   const semilla = semillaNueva();
-  const guion = construirGuion(nombres, semilla, C);
+  const usadosBase = E.usados || {};
+  const guion = construirGuion(nombres, semilla, C, usadosBase);
   const ahora = Date.now();
 
   await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
@@ -881,7 +1078,9 @@ async function comenzar() {
     inicio: ahora, finRonda: ahora + minutos * 60000,
     guion, gente: nombres, semilla, partida: ahora,
     campana: null, avisoTarde: null, ultimoCastigo: null, alexa: E.alexa || null,
-    cierres: {}, restantePausa: null, teleQr: false
+    cierres: {}, restantePausa: null, teleQr: false,
+    abierta: null, castigoRonda: null, avisoRonda: null,
+    usados: aplicarMarca(usadosBase, guion.rondas[0] && guion.rondas[0].marca)
   });
 
   if (await reclamarCampana(store, 1, "admin")) sonarAlexa(E.alexa);
@@ -894,15 +1093,28 @@ async function alternarPausa() {
 
 async function retroceder() {
   if (E.ronda <= 1) return;
-  await store.txEstado((est) => ({
-    ronda: est.ronda - 1,
-    fase: "jugando",
-    restantePausa: null,
-    finRonda: Date.now() + (est.minutos || 10) * 60000
-  }));
+  const res = await store.txEstado((est) => {
+    if (est.ronda <= 1) return null;
+    const nueva = est.ronda - 1;
+    const nr = rondaDe(est, nueva);
+    return {
+      ronda: nueva,
+      fase: "jugando",
+      restantePausa: null,
+      finRonda: Date.now() + (est.minutos || 10) * 60000,
+      abierta: null, castigoRonda: null, avisoRonda: null,
+      usados: aplicarMarca(est.usados, nr && nr.marca)
+    };
+  });
+  if (res) aviso("Ronda " + res.ronda + ".");
 }
 
 async function adelantar() {
+  const r = rondaDe(E, E.ronda);
+  if (esRondaEspecial(r)) {
+    aviso("Esta ronda espera a que la persona en turno pulse su botón.");
+    return;
+  }
   const res = await avanzarRonda(store, "admin");
   if (res.nueva) aviso("Ronda " + res.nueva + ".");
 }
@@ -995,16 +1207,18 @@ async function guardarContenido(clave) {
   const lineas = campo.value.split("\n").map(t => t.trim()).filter(Boolean);
   let lista = lineas;
 
-  if (clave === "preguntas") {
+  if (clave === "preguntas" || clave === "misiones") {
     lista = lineas
       .map(l => l.split("||").map(x => x.trim()))
       .filter(p => p.length === 2 && p[0] && p[1]);
     const rotas = lineas.length - lista.length;
-    if (rotas > 0 && !confirm(`${rotas} preguntas no tienen el formato «pregunta || frase». Se van a descartar. ¿Guardar igual?`)) return;
+    const ejemplo = clave === "preguntas" ? "«pregunta || frase»" : "«nombre || descripción»";
+    const nombre = clave === "preguntas" ? "preguntas" : "misiones";
+    if (rotas > 0 && !confirm(`${rotas} ${nombre} no tienen el formato ${ejemplo}. Se van a descartar. ¿Guardar igual?`)) return;
   }
 
   C = { ...C, [clave]: lista };
-  await store.setDoc(COL.contenido, "principal", { listas: C });
+  await store.setDoc(COL.contenido, "principal", { listas: C, version: CONTENIDO_VERSION });
   aviso(NOMBRES_CONTENIDO[clave] + ": " + lista.length + " guardadas.");
 }
 

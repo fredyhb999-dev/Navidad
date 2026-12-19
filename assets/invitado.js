@@ -16,6 +16,8 @@ let vistoTimer = null;
 let autoTimer = null;
 let voto = { partida: null, ronda: null, indice: 0, picks: {}, enviado: false };
 let portada = true;
+let contenidoListo = false;
+let especialAgotadaVista = "";
 
 const app = () => document.getElementById("app");
 
@@ -49,7 +51,9 @@ async function iniciar() {
   }
 
   store.contenido((doc) => {
-    if (doc && doc.listas) C = doc.listas;
+    C = contenidoDeDoc(doc);
+    contenidoListo = true;
+    if (necesitaRondaEspecial(E)) asegurarRondaEspecial(store, C).catch(() => {});
     pintar();
   });
 
@@ -72,6 +76,8 @@ async function iniciar() {
 
   store.estado((est) => {
     E = est;
+    if (contenidoListo && necesitaRondaEspecial(E)) asegurarRondaEspecial(store, C).catch(() => {});
+    reconciliarAvisoRonda(store, E);
     alCambiarRonda();
     mirarCierre();
     pintar();
@@ -115,6 +121,22 @@ function marcarVisto() {
   store.setDoc(COL.gente, miClave(), { visto: Date.now() });
 }
 
+/* Avisa una sola vez en este teléfono cuando cierra una ronda especial. */
+function marcarAvisoRonda() {
+  if (portada || !E || !yo) return;
+  const av = E.avisoRonda;
+  if (!av || !av.id) return;
+  if ((av.partida || 0) !== (E.partida || 0)) return;
+  if (!nombres().includes(yo)) return;
+  if (!(E.ronda === av.ronda || E.ronda === av.ronda + 1)) return;
+  const clave = "nv_aviso_ronda";
+  try {
+    if (localStorage.getItem(clave) === av.id) return;
+    localStorage.setItem(clave, av.id);
+  } catch (e) {}
+  aviso(av.texto, 5500);
+}
+
 /* ---------- pintura ---------- */
 
 function actualizarBadge() {
@@ -126,6 +148,7 @@ function actualizarBadge() {
 function pintar() {
   if (!store) return;
   actualizarBadge();
+  marcarAvisoRonda();
 
   let html;
   if (portada) {
@@ -237,6 +260,8 @@ function pantallaCarta() {
   }
 
   if (r.tipo === "voto") return pantallaVoto(r);
+  if (r.tipo === "abierta") return pantallaAbierta(r);
+  if (r.tipo === "castigos") return pantallaCastigosRonda(r);
 
   let cuerpo, titulo;
   if (r.tipo === "busqueda") {
@@ -433,11 +458,152 @@ function cuerpoRevelacion(r) {
     </div>`;
 }
 
+/* ---------- ronda de preguntas abiertas ---------- */
+
+function pantallaAbierta(r) {
+  const ab = E.abierta;
+  const activa = ab && ab.ronda === E.ronda && (ab.partida || 0) === (E.partida || 0);
+  const pausa = E.fase === "pausa"
+    ? `<p class="castigo-aviso">La ronda está en pausa. El reloj se detuvo.</p>` : "";
+
+  if (!activa) {
+    return `
+      <article class="letter">
+        ${cabeza("Preparando las preguntas abiertas…")}
+        ${pausa}
+        <div class="round-tag">Ronda ${E.ronda} de ${totalRondas()} · preguntas abiertas</div>
+        <div class="espera">
+          <div class="aro">★</div>
+          <p class="micro">En un momento aparece la primera pregunta.</p>
+        </div>
+      </article>`;
+  }
+
+  const orden = Array.isArray(ab.orden) ? ab.orden : [];
+  const actual = orden[ab.turno] || null;
+  const soyTurno = !!actual && actual === yo;
+  const agotada = relojAgotado(E);
+  const pregunta = textoPreguntaAbierta(C, ab);
+
+  let estado;
+  if (agotada) {
+    estado = actual
+      ? (soyTurno
+        ? "Se acabó el tiempo. Cuando termines de contestar, pulsa «Ya contesté» para cerrar la ronda."
+        : `Se acabó el tiempo. La ronda espera a que ${actual} pulse «Ya contesté».`)
+      : "Se acabó el tiempo. Cerrando la ronda…";
+  } else if (soyTurno) {
+    estado = "Es tu turno: contesta en voz alta. Cuando termines, pulsa «Ya contesté».";
+  } else if (actual) {
+    estado = `Escucha a ${actual}. Cuando termine, sigue la siguiente persona.`;
+  } else {
+    estado = "Preparando el turno…";
+  }
+
+  return `
+    <article class="letter">
+      ${cabeza(soyTurno ? "Te toca contestar en voz alta." : "Pregunta abierta para todos.")}
+      ${pausa}
+      <div class="round-tag">Ronda ${E.ronda} de ${totalRondas()} · preguntas abiertas</div>
+      <h2>Pregunta abierta</h2>
+      <p class="note abierta-pregunta">${esc(pregunta)}</p>
+      <div class="abierta-turno ${soyTurno ? "mio" : ""} ${agotada ? "agotada" : ""}">
+        <span>${agotada ? "Esperando a" : "Contesta ahora"}</span>
+        <b>${actual ? esc(actual) : "—"}</b>
+        <small>Turno ${orden.length ? Math.min((ab.turno || 0) + 1, orden.length) : 0} de ${orden.length}</small>
+      </div>
+      <p class="micro">${esc(estado)}</p>
+      ${soyTurno ? `<button class="seal" id="abiertaConteste" type="button">Ya contesté</button>` : ""}
+      <ul class="abierta-orden">
+        ${orden.map((n, i) => `<li class="${i < ab.turno ? "hecho" : i === ab.turno ? "ahora" : ""}">
+          <span>${i + 1}</span><b>${esc(n)}${n === yo ? " (tú)" : ""}</b>
+          <em>${i < ab.turno ? "Ya contestó" : i === ab.turno ? (agotada ? "Esperando" : "En turno") : "En espera"}</em>
+        </li>`).join("")}
+      </ul>
+      <p class="micro">Cuando terminen todos, cambia la pregunta y se reordena el turno. Al cerrar la ronda, todos reciben +3 puntos por honestidad y falta de decoro.</p>
+    </article>`;
+}
+
+/* ---------- ronda de castigos ---------- */
+
+function textoEsperaCastigo(cr) {
+  const soyYo = cr.quien === yo;
+  const agotada = relojAgotado(E);
+  const falta = faltaBloqueoCastigo(cr);
+  if (agotada) {
+    if (soyYo) {
+      return falta > 0
+        ? `Se acabó el tiempo. El botón se desbloquea en ${fmtReloj(falta)} y la ronda espera a que lo pulses.`
+        : "Se acabó el tiempo. Cuando lo hagas, pulsa «Ya lo hice» para cerrar la ronda.";
+    }
+    return `Se acabó el tiempo. La ronda espera a que ${cr.quien} pulse «Ya lo hice».`;
+  }
+  if (soyYo) {
+    return falta > 0
+      ? `El botón se desbloquea en ${fmtReloj(falta)}.`
+      : "Ya puedes pulsar «Ya lo hice».";
+  }
+  return `${cr.quien} tiene que hacerlo y pulsar «Ya lo hice» en su celular.`;
+}
+
+function pantallaCastigosRonda(r) {
+  const cr = E.castigoRonda;
+  const activa = cr && cr.ronda === E.ronda && (cr.partida || 0) === (E.partida || 0) && cr.quien;
+  const pausa = E.fase === "pausa"
+    ? `<p class="castigo-aviso">La ronda está en pausa. El reloj se detuvo.</p>` : "";
+
+  if (!activa) {
+    return `
+      <article class="letter">
+        ${cabeza("Preparando la ronda de castigos…")}
+        ${pausa}
+        <div class="round-tag">Ronda ${E.ronda} de ${totalRondas()} · ronda de castigos</div>
+        <div class="espera">
+          <div class="aro">★</div>
+          <p class="micro">En un momento sale el primer castigo.</p>
+        </div>
+      </article>`;
+  }
+
+  const texto = textoCastigoRonda(C, cr);
+  const soyYo = cr.quien === yo;
+  const bloqueado = faltaBloqueoCastigo(cr) > 0;
+  const antes = (Array.isArray(cr.ya) ? cr.ya : []).filter(n => n !== cr.quien);
+  const espera = textoEsperaCastigo(cr);
+
+  return `
+    <article class="letter">
+      ${cabeza(soyYo ? "Te toca un castigo." : "Ronda de castigos.")}
+      ${pausa}
+      <div class="round-tag">Ronda ${E.ronda} de ${totalRondas()} · ronda de castigos</div>
+      <h2>${soyYo ? "Tu castigo" : "Le tocó a " + esc(cr.quien)}</h2>
+      <div class="castigo-turno ${soyYo ? "mio" : ""}">
+        <span>Le tocó a</span>
+        <b>${esc(cr.quien)}${soyYo ? " (tú)" : ""}</b>
+      </div>
+      <p class="note castigo-texto">${esc(texto)}</p>
+      ${soyYo
+        ? `<button class="seal" id="castigoHecho" type="button" data-lock="${bloqueado ? 1 : 0}" ${bloqueado ? "disabled" : ""}>Ya lo hice</button>
+           <p class="micro" id="castigoEspera">${esc(espera)}</p>`
+        : `<p class="micro">${esc(espera)}</p>`}
+      ${antes.length ? `<p class="micro">En este ciclo ya pasaron: ${antes.map(esc).join(", ")}.</p>` : ""}
+      <p class="micro">Solo ${esc(cr.quien)} puede pulsar «Ya lo hice». Al cerrar la ronda, todos reciben +3 puntos por su buen y ridículo desempeño.</p>
+    </article>`;
+}
+
 function mirarCierre() {
   autoCerrarVotacion(store, E, VOTOS, GENTE);
 }
 
 /* ---------- cabecera ---------- */
+
+function bannerAvisoRonda() {
+  const av = E && E.avisoRonda;
+  if (!av || !av.id) return "";
+  if ((av.partida || 0) !== (E.partida || 0)) return "";
+  if (!(E.ronda === av.ronda || E.ronda === av.ronda + 1)) return "";
+  return `<p class="aviso-ronda" role="status">★ ${esc(av.texto)}</p>`;
+}
 
 function cabeza(sub) {
   return `
@@ -453,6 +619,7 @@ function cabeza(sub) {
     <p class="center" style="margin:8px 0 0">
       <span class="live${E.fase === "pausa" ? " paused" : ""}">${E.fase === "pausa" ? "En pausa" : "En juego"}</span>
     </p>
+    ${bannerAvisoRonda()}
     ${esRondaDeVoto(ronda()) && !inicioRevelado(E, E.ronda)
       ? `<div class="clock voto"><b>Votación</b></div>`
       : `<div class="clock"><b id="reloj">${fmtReloj(restanteRonda(E))}</b><span>restante</span></div>`}`;
@@ -709,6 +876,39 @@ function enlazar() {
 
   const enviar = document.getElementById("enviarVoto");
   if (enviar) enviar.addEventListener("click", enviarVoto);
+
+  const abiertaBtn = document.getElementById("abiertaConteste");
+  if (abiertaBtn) abiertaBtn.addEventListener("click", async () => {
+    if (abiertaBtn.disabled) return;
+    abiertaBtn.disabled = true;
+    const res = await contestarAbierta(store, C, yo);
+    if (!res || !res.ok) {
+      abiertaBtn.disabled = false;
+      aviso(res && res.motivo === "turno" ? "No es tu turno." : "No se pudo avanzar. Inténtalo otra vez.");
+      pintar();
+    }
+  });
+
+  const castigoBtn = document.getElementById("castigoHecho");
+  if (castigoBtn) castigoBtn.addEventListener("click", async () => {
+    if (castigoBtn.disabled) return;
+    castigoBtn.disabled = true;
+    const res = await completarCastigoRonda(store, C, yo);
+    if (!res || !res.ok) {
+      const cr = E && E.castigoRonda;
+      const falta = cr ? faltaBloqueoCastigo(cr) : 0;
+      castigoBtn.dataset.lock = falta > 0 ? "1" : "0";
+      castigoBtn.disabled = falta > 0;
+      if (res && res.motivo === "espera") {
+        aviso("El botón todavía está bloqueado. Espera a que se cumpla el minuto.");
+      } else if (res && res.motivo === "turno") {
+        aviso("Ese castigo no es tuyo.");
+      } else {
+        aviso("No se pudo avanzar. Inténtalo otra vez.");
+      }
+      pintar();
+    }
+  });
 }
 
 async function elegirNombre(nombre) {
@@ -788,7 +988,19 @@ async function buscar(nombre) {
 
   if (!res) { aviso("Ese hallazgo ya estaba registrado."); return; }
 
-  const sorteo = sortearMision(C, yo, r.amigo, nombres());
+  let sorteo = null;
+  const marco = await store.txEstado((est) => {
+    const usados = usadosConGuion(est.usados, est.guion);
+    sorteo = sortearMision(C, yo, r.amigo, est.gente || nombres(), usados);
+    if (!sorteo) return null;
+    return {
+      usados: sorteo.clave
+        ? marcarEnUsados(est.usados, "misiones", [sorteo.clave])
+        : normalizarUsados(est.usados)
+    };
+  });
+  if (!marco || !sorteo) { aviso("No se pudo sortear la misión."); pintar(); return; }
+
   await store.txDoc(COL.misiones, clave, (m) => {
     if (m.estado) return null;
     return {
@@ -858,7 +1070,18 @@ async function cerrarMision(estado) {
 async function cambiarMision() {
   const m = misionMia();
   if (!m || m.a !== yo || m.estado !== "activa") return;
-  const sorteo = sortearMision(C, m.a, m.b, nombres());
+  let sorteo = null;
+  const marco = await store.txEstado((est) => {
+    const usados = usadosConGuion(est.usados, est.guion);
+    sorteo = sortearMision(C, m.a, m.b, est.gente || nombres(), usados);
+    if (!sorteo) return null;
+    return {
+      usados: sorteo.clave
+        ? marcarEnUsados(est.usados, "misiones", [sorteo.clave])
+        : normalizarUsados(est.usados)
+    };
+  });
+  if (!marco || !sorteo) { aviso("No se pudo cambiar la misión."); return; }
   const clave = claveMision(m.partida, m.ronda, m.a, m.b);
   const res = await store.txDoc(COL.misiones, clave, (x) =>
     x.estado === "activa" ? { mision: sorteo.mision, victima: sorteo.victima, cambio: Date.now() } : null
@@ -932,11 +1155,38 @@ async function enviarVoto() {
 /* ---------- reloj ---------- */
 
 function actualizarReloj() {
+  if (!E) return;
   const el = document.getElementById("reloj");
-  if (!el || !E) return;
-  const ms = restanteRonda(E);
-  el.textContent = fmtReloj(ms);
-  el.parentElement.classList.toggle("corto", ms <= 60000 && E.fase === "jugando");
+  if (el) {
+    const ms = restanteRonda(E);
+    el.textContent = fmtReloj(ms);
+    el.parentElement.classList.toggle("corto", ms <= 60000 && E.fase === "jugando");
+  }
+
+  const cr = E.castigoRonda;
+  const btn = document.getElementById("castigoHecho");
+  if (btn && cr && cr.quien === yo) {
+    const falta = faltaBloqueoCastigo(cr);
+    const esp = document.getElementById("castigoEspera");
+    if (esp) esp.textContent = textoEsperaCastigo(cr);
+    if (falta <= 0 && btn.dataset.lock === "1") {
+      btn.dataset.lock = "0";
+      btn.disabled = false;
+    }
+  }
+
+  const r = ronda();
+  const especial = esRondaEspecial(r);
+  const clave = especial ? `${E.ronda}|${relojAgotado(E) ? 1 : 0}` : "";
+  if (clave !== especialAgotadaVista) {
+    const antes = especialAgotadaVista;
+    especialAgotadaVista = clave;
+    const seAgoto = especial && antes === `${E.ronda}|0` && clave === `${E.ronda}|1`;
+    if (seAgoto && !portada && yo) {
+      ultimoHtml = "";
+      pintar();
+    }
+  }
 }
 
 iniciar();

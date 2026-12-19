@@ -11,6 +11,8 @@ let VOTOS = {};
 let EVENTOS = {};
 let ultimoHtml = "";
 const datosListos = { estado: false, gente: false, votos: false };
+let contenidoListo = false;
+let especialAgotadaMando = null;
 
 const app = () => document.getElementById("app");
 
@@ -26,11 +28,18 @@ async function iniciar() {
   store.estado((est) => {
     E = est;
     datosListos.estado = true;
+    if (contenidoListo && necesitaRondaEspecial(E)) asegurarRondaEspecial(store, C).catch(() => {});
+    reconciliarAvisoRonda(store, E);
     autoCerrarVotacion(store, E, VOTOS, GENTE);
     mirarSubasta();
     pintar();
   });
-  store.contenido((doc) => { if (doc && doc.listas) C = doc.listas; pintar(); });
+  store.contenido((doc) => {
+    C = contenidoDeDoc(doc);
+    contenidoListo = true;
+    if (necesitaRondaEspecial(E)) asegurarRondaEspecial(store, C).catch(() => {});
+    pintar();
+  });
   store.gente((todos) => {
     GENTE = todos || {};
     datosListos.gente = true;
@@ -92,9 +101,39 @@ function panel() {
   return mando();
 }
 
+function bloqueEspecialMando(r) {
+  if (esRondaAbierta(r)) {
+    const ab = E.abierta;
+    if (!ab || ab.ronda !== E.ronda || (ab.partida || 0) !== (E.partida || 0)) {
+      return `<div class="mando-especial"><span>Preguntas abiertas</span><p>Preparando la primera pregunta…</p></div>`;
+    }
+    const actual = (ab.orden || [])[ab.turno] || null;
+    return `
+      <div class="mando-especial ${relojAgotado(E) ? "agotada" : ""}">
+        <span>Preguntas abiertas · ${relojAgotado(E) ? "esperando a" : "turno de"} <b>${actual ? esc(actual) : "—"}</b></span>
+        <p>${esc(textoPreguntaAbierta(C, ab))}</p>
+        <small>Turno ${(ab.orden || []).length ? Math.min((ab.turno || 0) + 1, (ab.orden || []).length) : 0} de ${(ab.orden || []).length}. La ronda no se salta desde aquí.</small>
+      </div>`;
+  }
+  if (esRondaCastigos(r)) {
+    const cr = E.castigoRonda;
+    if (!cr || cr.ronda !== E.ronda || (cr.partida || 0) !== (E.partida || 0) || !cr.quien) {
+      return `<div class="mando-especial"><span>Ronda de castigos</span><p>Preparando el primer castigo…</p></div>`;
+    }
+    return `
+      <div class="mando-especial ${relojAgotado(E) ? "agotada" : ""}">
+        <span>Castigo para <b>${esc(cr.quien)}</b></span>
+        <p>${esc(textoCastigoRonda(C, cr))}</p>
+        <small>La persona asignada pulsa «Ya lo hice» en su celular. La ronda no se salta desde aquí.</small>
+      </div>`;
+  }
+  return "";
+}
+
 function mando() {
   const r = rondaDe(E, E.ronda);
   const pausa = E.fase === "pausa";
+  const especial = esRondaEspecial(r);
   const votacion = esRondaDeVoto(r);
   const esperados = votacion ? votantesEsperados(E, GENTE) : 0;
   const listos = votacion ? votosDeRonda(VOTOS, E, r.n).filter(v => v.listo).length : 0;
@@ -115,10 +154,12 @@ function mando() {
 
     <div class="mando-grid">
       <button class="mando-btn" id="pausar" type="button">${pausa ? "Reanudar" : "Pausar"}</button>
-      <button class="mando-btn gold" id="siguiente" type="button">Siguiente ronda</button>
+      <button class="mando-btn gold" id="siguiente" type="button" ${especial ? "disabled" : ""}>Siguiente ronda</button>
       <button class="mando-btn" id="mas1" type="button">+1 minuto</button>
       <button class="mando-btn" id="mas2" type="button">+2 minutos</button>
     </div>
+
+    ${especial ? bloqueEspecialMando(r) : ""}
 
     ${votacion ? `<button class="mando-btn wide ${cerrada ? "" : "gold"}" id="cerrarVoto" type="button" ${cerrada ? "disabled" : ""}>
       ${cerrada ? "Resultados en curso" : `Cerrar votación · ${listos} de ${esperados}`}
@@ -158,6 +199,8 @@ function etiqueta(r) {
   if (r.tipo === "busqueda") return "búsqueda";
   if (r.tipo === "personal") return "retos personales";
   if (r.tipo === "voto") return "votación";
+  if (r.tipo === "abierta") return "preguntas abiertas";
+  if (r.tipo === "castigos") return "ronda de castigos";
   return "reto de grupo";
 }
 
@@ -172,6 +215,10 @@ function enlazar() {
 
   const siguiente = document.getElementById("siguiente");
   if (siguiente) siguiente.addEventListener("click", async () => {
+    if (esRondaEspecial(rondaDe(E, E.ronda))) {
+      aviso("Esta ronda espera a que la persona en turno pulse su botón.");
+      return;
+    }
     const res = await avanzarRonda(store, "mando");
     aviso(res.nueva ? "Ronda " + res.nueva + "." : "Se acabaron las rondas.");
   });
@@ -195,9 +242,10 @@ function enlazar() {
   if (aplicar) aplicar.addEventListener("click", async () => {
     const quien = document.getElementById("castigoQuien").value;
     if (!quien) { aviso("Elige a quién."); return; }
-    const texto = elegir(C.castigos);
-    const ok = await castigar(store, E, quien, texto);
-    aviso(ok ? "Castigo para " + quien + ": " + texto : "Primero debe abrir su carta esa persona.");
+    const sel = elegirCastigoManual(C, usadosConGuion(E.usados, E.guion));
+    if (!sel) { aviso("No hay castigos en el contenido."); return; }
+    const ok = await castigar(store, E, quien, sel.texto);
+    aviso(ok ? "Castigo para " + quien + ": " + sel.texto : "Primero debe abrir su carta esa persona.");
   });
 
   const terminar = document.getElementById("terminar");
@@ -254,10 +302,21 @@ async function cerrarMision(id, estado) {
 /* ---------- reloj ---------- */
 
 function actualizarReloj() {
+  if (!E) return;
   const el = document.getElementById("mandoReloj");
-  if (!el || !E) return;
-  el.textContent = fmtReloj(restanteRonda(E));
-  el.classList.toggle("corto", restanteRonda(E) <= 60000 && E.fase === "jugando");
+  if (el) {
+    const ms = restanteRonda(E);
+    el.textContent = fmtReloj(ms);
+    el.classList.toggle("corto", ms <= 60000 && E.fase === "jugando");
+  }
+  const r = rondaDe(E, E.ronda);
+  const especial = esRondaEspecial(r);
+  const clave = especial ? `${E.ronda}|${relojAgotado(E) ? 1 : 0}` : "";
+  if (clave !== especialAgotadaMando) {
+    const antes = especialAgotadaMando;
+    especialAgotadaMando = clave;
+    if (especial && antes === `${E.ronda}|0` && clave === `${E.ronda}|1`) pintar();
+  }
 }
 
 iniciar();
