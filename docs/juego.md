@@ -46,7 +46,7 @@ Esta página describe cómo funcionan las rondas y los puntos. El contenido que 
 
 ## Búsqueda
 
-- Quien busca ve a su amigo secreto, lo que debe hacer o preguntar y la seña o frase que debe soltar su amigo.
+- Quien busca no ve el nombre de su amigo secreto: ve lo que debe hacer o preguntar y la seña o frase que debe soltar su amigo. Lo descubre al ver quién hace la seña o suelta la frase.
 - En las rondas de locura, el resto de invitados ve la locura y la respuesta que le toca hacer. Las respuestas se reparten sin repetir mientras alcancen; el amigo secreto recibe una distinta a la de los demás.
 - En las rondas de pregunta solo participan quien busca y su amigo secreto; el resto ve un mensaje de espera.
 - Para marcar «Lo encontré» hay que elegir el nombre y confirmar. Si el nombre no es el amigo secreto, gasta un intento; hay 2 intentos por ronda y el nombre real no se revela. Si se agotan, el selector queda deshabilitado hasta la siguiente ronda.

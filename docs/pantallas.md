@@ -92,7 +92,7 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 - **Elección de nombre**: si el teléfono no tiene nombre guardado, lista de invitados para elegir («Elige tu nombre una sola vez. Este teléfono lo recordará.»). Si aún no hay invitados, muestra «Un momento».
 - **Inicio (`lobby`)**: «Ya estás dentro», cuántos invitados hay, hora de inicio, duración de las rondas y «No soy …» para cambiar de nombre.
 - **Carta de la ronda**: expediente con número de ronda, nombre, estado en juego o en pausa, reloj (o etiqueta «Votación» antes de revelar) y aviso de ronda especial si acaba de cerrarse una. Vibra al cambiar de ronda.
-  - **Búsqueda**: quien busca ve a su amigo secreto, lo que debe hacer o preguntar, la seña o frase que espera, y el selector «Lo encontré» con los intentos que quedan. En locura, los demás ven la locura y su respuesta. En pregunta, el amigo secreto ve la pregunta y la frase; el resto ve un mensaje de espera.
+  - **Búsqueda**: quien busca no ve el nombre de su amigo secreto; ve lo que debe hacer o preguntar, la seña o frase que espera, y el selector «Lo encontré» con los intentos que quedan. Lo descubre por la seña o la frase. En locura, los demás ven la locura y su respuesta. En pregunta, el amigo secreto ve la pregunta y la frase; el resto ve un mensaje de espera.
   - **Reto personal o de grupo**: el texto y el botón «Lo cumplí · +1 punto» (o «Ya lo marcaste como cumplido»). Quien entró tarde a un reto personal ve que le toca esperar a la siguiente.
   - **Misión activa**: nombre y descripción, pareja, víctima y, para quien buscó, «Cumplida», «Nos atraparon» y «Cambiar misión y víctima»; su pareja solo ve la información.
   - **Castigo del organizador**: aviso con el último castigo recibido.

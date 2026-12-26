@@ -641,7 +641,7 @@ function cuerpoBusqueda(r) {
       const ya = !!(miDoc().hechos || {})["r" + r.n + "_finde"];
       return `
         <div class="step"><div class="num">1</div><div><h3>Tu objetivo</h3>
-          <p>Encuentra a <b>${esc(r.amigo)}</b> sin que se dé cuenta de que lo buscas.</p></div></div>
+          <p>Encuentra a tu amigo secreto sin que se dé cuenta de que lo buscas.</p></div></div>
         <div class="step"><div class="num">2</div><div><h3>Haz esto</h3>
           <p class="note" style="margin-top:8px">${esc(C.locuras[r.locura] || C.locuras[0])}</p>
           <p class="micro">Frente a todos.</p></div></div>
