@@ -385,6 +385,57 @@ function rondaTardia(numero, busca, gente, contenido, usados) {
   };
 }
 
+/* Acomoda a quien entró con la partida ya empezada: le asigna los retos
+   personales que faltan y le agrega una búsqueda al final. Se puede
+   llamar varias veces sin duplicar nada. */
+async function acomodarEntradaTardia(store, C, nombre) {
+  if (!store || !nombre) return false;
+  const res = await store.txEstado((est) => {
+    const limpiaAviso = est && est.avisoTarde && est.avisoTarde.nombre === nombre ? { avisoTarde: null } : null;
+    if (!est || !est.guion) return limpiaAviso;
+    if (est.fase !== "jugando" && est.fase !== "pausa") return limpiaAviso;
+    const guion = est.guion;
+    if (guion.rondas.some(r => r.busca === nombre)) return limpiaAviso;
+
+    let usados = usadosConGuion(est.usados, guion);
+    const rondas = guion.rondas.map(r => ({
+      ...r,
+      retos: r.retos ? { ...r.retos } : r.retos,
+      marca: r.marca ? { ...r.marca } : r.marca
+    }));
+
+    const desde = (est.ronda || 0) + 1;
+    rondas.forEach((r) => {
+      if (r.tipo !== "personal" || r.n < desde || !r.retos || r.retos[nombre] !== undefined) return;
+      const sel = elegirItemDe("retos", C, usados, { rng: Math.random });
+      if (!sel) return;
+      r.retos[nombre] = sel.indice;
+      usados = marcarEnUsados(usados, "retos", [sel.clave]);
+      r.marca = anotarEnMarca(r.marca, "retos", [sel.clave]);
+    });
+
+    const nueva = rondaTardia(rondas.length + 1, nombre, est.gente, C, usados);
+    if (nueva) rondas.push(nueva);
+
+    const patch = { guion: { ...guion, rondas, total: rondas.length } };
+    if (limpiaAviso) patch.avisoTarde = null;
+
+    /* Si la ronda de preguntas abiertas está corriendo y aún hay tiempo, entra a la fila. */
+    const ab = est.abierta;
+    if (ab && ab.ronda === est.ronda && (ab.partida || 0) === (est.partida || 0) &&
+        !relojAgotado(est) && Array.isArray(ab.orden) &&
+        !ab.orden.includes(nombre) && ab.turno < ab.orden.length) {
+      const orden = ab.orden.slice();
+      const desdeTurno = Math.min(orden.length, (ab.turno || 0) + 1);
+      const pos = desdeTurno + Math.floor(Math.random() * (orden.length - desdeTurno + 1));
+      orden.splice(pos, 0, nombre);
+      patch.abierta = { ...ab, orden };
+    }
+    return patch;
+  });
+  return !!res;
+}
+
 /* ---------- misiones ---------- */
 
 function candidatosDeMisiones(contenido) {
@@ -1084,23 +1135,37 @@ async function limpiarVestigios(store, estado, gente, misiones, votos, eventos) 
   ]);
 }
 
+/* Estado de la noche en el lobby. Los mapas van en null para que la base
+   los borre al fusionar: un objeto vacío no quita las llaves viejas. */
+function estadoLobby() {
+  return {
+    fase: "lobby", ronda: 0, guion: null, inicio: null, finRonda: 0, campana: null,
+    avisoTarde: null, ultimoCastigo: null, cierres: null, restantePausa: null,
+    teleQr: false, abierta: null, castigoRonda: null, avisoRonda: null
+  };
+}
+
+/* Deja las fichas de invitados sin hechos, intentos ni castigos de la partida
+   anterior. Con borrarPuntos también borra los puntos. */
+async function limpiarFichasGente(store, nombres, borrarPuntos) {
+  await Promise.all((nombres || []).map(nombre => {
+    const datos = {
+      hechos: null, intentos: null, castigos: [], mision: null,
+      visto: 0, tarde: false, rondaEntrada: 0
+    };
+    if (borrarPuntos) datos.puntos = null;
+    return store.setDoc(COL.gente, claveGente(nombre), datos).catch(() => {});
+  }));
+}
+
 /* Empieza de cero: borra puntos y vestigios, conserva invitados y el
    historial de usados; deja todo listo en «Preparar la partida». */
 async function nuevaPartidaDeCero(store, estado, gente, misiones, votos, eventos) {
   const nombres = (estado && estado.gente) || [];
   /* Primero se cierra la noche: así nadie vuelve a armar la subasta de la partida vieja. */
-  await store.setEstado({
-    fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null,
-    avisoTarde: null, ultimoCastigo: null, cierres: {}, restantePausa: null,
-    teleQr: false, abierta: null, castigoRonda: null, avisoRonda: null
-  });
+  await store.setEstado(estadoLobby());
   await limpiarVestigios(store, estado, gente, misiones, votos, eventos);
-  await Promise.all(nombres.map(nombre =>
-    store.setDoc(COL.gente, claveGente(nombre), {
-      puntos: {}, hechos: {}, intentos: {}, castigos: [], mision: null,
-      visto: 0, tarde: false, rondaEntrada: 0
-    }).catch(() => {})
-  ));
+  await limpiarFichasGente(store, nombres, true);
 }
 
 async function alternarFase(store) {
@@ -1168,19 +1233,13 @@ async function reiniciarJuego(store, estado, contenido, quien) {
   const ahora = Date.now();
   const minutos = (estado && estado.minutos) || 10;
 
-  await Promise.all(nombres.map(nombre =>
-    store.setDoc(COL.gente, claveGente(nombre), {
-      hechos: {}, intentos: {}, castigos: [], tarde: false, rondaEntrada: 0, mision: null, visto: 0
-    }).catch(() => {})
-  ));
+  await limpiarFichasGente(store, nombres, false);
 
   await store.setEstado({
+    ...estadoLobby(),
     fase: "jugando", ronda: 1, rondas: guion.total,
     guion, semilla, partida: ahora, inicio: ahora,
     finRonda: ahora + minutos * 60000,
-    campana: null, cierres: {}, ultimoCastigo: null, avisoTarde: null,
-    restantePausa: null, teleQr: false,
-    abierta: null, castigoRonda: null, avisoRonda: null,
     usados: aplicarMarca(usadosBase, ronda1 && ronda1.marca)
   });
 
@@ -1201,14 +1260,14 @@ async function cerrarMisionDe(store, m, estado) {
       await store.txDoc(COL.gente, claveGente(quien), (d) => {
         const p = d.puntos || {};
         return { nombre: quien, puntos: { ...p, mision: (p.mision || 0) + 1 } };
-      }).catch(() => {});
+      }, true).catch(() => {});
     }
     store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida", partida: (estado && estado.partida) || 0 });
   } else if (m.victima) {
     await store.txDoc(COL.gente, claveGente(m.victima), (d) => {
       const p = d.puntos || {};
       return { nombre: m.victima, puntos: { ...p, atrapado: (p.atrapado || 0) + 1 } };
-    }).catch(() => {});
+    }, true).catch(() => {});
     store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b, partida: (estado && estado.partida) || 0 });
   }
   return true;

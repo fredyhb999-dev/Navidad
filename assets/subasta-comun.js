@@ -121,14 +121,16 @@ function sbAsegurar(store, E, GENTE, VOTOS) {
       return null;
     }
     return sbEstadoInicial(E, GENTE, VOTOS);
-  }, true).catch((e) => {
+  }, true, true).catch((e) => {
     sbAsegurando = null;
     throw e;
   });
 }
 
+/* Cada movimiento de la subasta reemplaza el documento completo: los mapas
+   internos (pujas, cartas, lotes) no se fusionan con los de la ronda anterior. */
 function sbTx(store, fn) {
-  return store.txDoc(COL.subasta, "principal", fn, true);
+  return store.txDoc(COL.subasta, "principal", fn, true, true);
 }
 
 function sbClonar(s) {
@@ -138,6 +140,7 @@ function sbClonar(s) {
     cartera: { ...(s.cartera || {}) },
     cartas: { ...(s.cartas || {}) },
     sinPuja: { ...(s.sinPuja || {}) },
+    pujas: { ...(s.pujas || {}) },
     orden: ((s.orden || []).slice())
   };
 }
@@ -149,15 +152,22 @@ function sbPujar(store, nombre, monto) {
     if (!sbPuedePujar(s, nombre)) return null;
     const m = Math.floor(Number(monto));
     if (!m || m < SUB.minimo || m > (s.cartera[nombre] || 0)) return null;
-    return { pujas: { ...(s.pujas || {}), [nombre]: m } };
+    const st = sbClonar(s);
+    st.pujas = { ...(st.pujas || {}), [nombre]: m };
+    return st;
   });
 }
 
 function sbGanar(s, nombre, monto) {
-  const cartera = { ...s.cartera, [nombre]: Math.max(0, (s.cartera[nombre] || 0) - monto) };
-  const lote = s.lotes[s.loteActual];
-  const lotes = { ...s.lotes, [s.loteActual]: { ...lote, dueno: nombre, abierto: false, ganado: s.ronda } };
-  return { fase: "revelada", pujasAbiertas: false, ganador: { nombre, monto }, cartera, lotes, empate: null };
+  const st = sbClonar(s);
+  st.cartera = { ...st.cartera, [nombre]: Math.max(0, (st.cartera[nombre] || 0) - monto) };
+  const lote = st.lotes[st.loteActual];
+  st.lotes = { ...st.lotes, [st.loteActual]: { ...lote, dueno: nombre, abierto: false, ganado: st.ronda } };
+  st.fase = "revelada";
+  st.pujasAbiertas = false;
+  st.ganador = { nombre, monto };
+  st.empate = null;
+  return st;
 }
 
 function sbCerrar(store) {
@@ -180,7 +190,13 @@ function sbCerrar(store) {
 
     const max = Math.max(...entradas.map(e => e[1]));
     const top = entradas.filter(e => e[1] === max).map(e => e[0]);
-    if (top.length > 1) return { fase: "empate", empate: top, pujasAbiertas: false };
+    if (top.length > 1) {
+      const st = sbClonar(s);
+      st.fase = "empate";
+      st.empate = top;
+      st.pujasAbiertas = false;
+      return st;
+    }
     return sbGanar(s, top[0], max);
   });
 }
@@ -200,23 +216,26 @@ function sbCatafixia(store, nombre, cajaId) {
     if (!s.ganador || s.ganador.nombre !== nombre || s.fase !== "revelada") return null;
     const lote = s.lotes[s.loteActual];
     if (!lote) return null;
+    const st = sbClonar(s);
 
     if (cajaId) {
-      const caja = s.lotes[cajaId];
+      const caja = st.lotes[cajaId];
       if (!caja || caja.tipo !== "catafixia" || caja.dueno) return null;
-      const lotes = {
-        ...s.lotes,
-        [s.loteActual]: { ...lote, dueno: null, tipo: "catafixia", abierto: false, ganado: 0, pista: sbFrase(), contenido: sbFrase() },
-        [cajaId]: { ...caja, dueno: nombre, abierto: true, ganado: s.ronda }
+      st.lotes = {
+        ...st.lotes,
+        [st.loteActual]: { ...lote, dueno: null, tipo: "catafixia", abierto: false, ganado: 0, pista: sbFrase(), contenido: sbFrase() },
+        [cajaId]: { ...caja, dueno: nombre, abierto: true, ganado: st.ronda }
       };
-      return { fase: "abierta", loteActual: cajaId, lotes, catafixia: { eleccion: "cambio", caja: cajaId } };
+      st.fase = "abierta";
+      st.loteActual = cajaId;
+      st.catafixia = { eleccion: "cambio", caja: cajaId };
+      return st;
     }
 
-    return {
-      fase: "abierta",
-      lotes: { ...s.lotes, [s.loteActual]: { ...lote, abierto: true } },
-      catafixia: { eleccion: "queda" }
-    };
+    st.fase = "abierta";
+    st.lotes = { ...st.lotes, [st.loteActual]: { ...lote, abierto: true } };
+    st.catafixia = { eleccion: "queda" };
+    return st;
   });
 }
 
@@ -394,15 +413,23 @@ function sbIniciarRonda(store) {
     const orden = (s.orden || []).slice();
     if (!orden.length) return null;
     const lote = orden.shift();
-    const lotes = {
-      ...s.lotes,
-      [lote]: { ...s.lotes[lote], pista: sbFrase(), contenido: sbFrase() }
+    const st = sbClonar(s);
+    st.lotes = {
+      ...st.lotes,
+      [lote]: { ...st.lotes[lote], pista: sbFrase(), contenido: sbFrase() }
     };
-    return {
-      fase: "puja", ronda: (s.ronda || 0) + 1, loteActual: lote, orden, lotes,
-      pujas: {}, pujasAbiertas: true, ganador: null, empate: null,
-      catafixia: null, golpeManual: false, ultimo: null
-    };
+    st.fase = "puja";
+    st.ronda = (st.ronda || 0) + 1;
+    st.loteActual = lote;
+    st.orden = orden;
+    st.pujas = {};
+    st.pujasAbiertas = true;
+    st.ganador = null;
+    st.empate = null;
+    st.catafixia = null;
+    st.golpeManual = false;
+    st.ultimo = null;
+    return st;
   });
 }
 
@@ -472,26 +499,30 @@ function sbEnviarCarta(store, dueno, clave) {
     if (!dato || !s.cartera[dueno]) return null;
     const st = sbClonar(s);
     sbNuevaCarta(st, dueno, clave, dato.tipo, "host");
-    return { cartas: st.cartas, seq: st.seq };
+    return st;
   });
 }
 
 function sbTerminar(store) {
   return sbTx(store, (s) => {
-    const lotes = { ...s.lotes };
+    const st = sbClonar(s);
+    const lotes = { ...st.lotes };
     const cajas = Object.values(lotes)
       .filter(l => l.tipo === "catafixia" && !l.dueno)
       .map(l => l.id);
-    const orden = sbNombres(s).slice();
+    const orden = sbNombres(st).slice();
     for (let i = orden.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [orden[i], orden[j]] = [orden[j], orden[i]];
     }
     cajas.forEach((id, i) => {
       const n = orden[i % orden.length];
-      lotes[id] = { ...lotes[id], dueno: n, abierto: true, ganado: s.ronda };
+      lotes[id] = { ...lotes[id], dueno: n, abierto: true, ganado: st.ronda };
     });
-    return { fase: "final", lotes, sobrantes: cajas };
+    st.fase = "final";
+    st.lotes = lotes;
+    st.sobrantes = cajas;
+    return st;
   });
 }
 

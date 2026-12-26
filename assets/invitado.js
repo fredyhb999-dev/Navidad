@@ -931,11 +931,15 @@ async function elegirNombre(nombre) {
     await store.setDoc(COL.gente, miClave(), datos);
   } catch (e) { aviso("No se pudo guardar tu nombre. Revisa la conexión."); }
 
-  // Si entró tarde, avisa a la base para que el panel lo acomode.
+  // Si entró tarde, se acomoda en la partida al momento. Si falla, el panel
+  // lo reintenta con el aviso.
   if (datos.tarde) {
-    store.setDoc(COL.estado, "principal", {
-      avisoTarde: { nombre, ronda: E.ronda, at: Date.now() }
-    }).catch(() => {});
+    const ok = await acomodarEntradaTardia(store, C, nombre).catch(() => false);
+    if (!ok) {
+      store.setDoc(COL.estado, "principal", {
+        avisoTarde: { nombre, ronda: E.ronda, at: Date.now() }
+      }).catch(() => {});
+    }
   }
 
   ultimoHtml = "";
@@ -1059,7 +1063,7 @@ async function cerrarMision(estado) {
       await store.txDoc(COL.gente, claveGente(m.victima), (d) => {
         const puntos = d.puntos || {};
         return { nombre: m.victima, puntos: { ...puntos, atrapado: (puntos.atrapado || 0) + 1 } };
-      });
+      }, true);
       store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b, partida: E.partida || 0 });
     }
     aviso("Los atraparon. Punto para " + (m.victima || "nadie") + ".");
@@ -1095,7 +1099,7 @@ async function sumarMision(nombre) {
   await store.txDoc(COL.gente, claveGente(nombre), (d) => {
     const puntos = d.puntos || {};
     return { nombre, puntos: { ...puntos, mision: (puntos.mision || 0) + 1 } };
-  });
+  }, true);
 }
 
 /* ---------- acciones de votación ---------- */
@@ -1134,8 +1138,10 @@ async function guardarVoto(listo) {
 
   try {
     await store.setDoc(COL.votos, claveVoto(E.partida, r.n, yo), datos);
+    return true;
   } catch (e) {
     aviso("No se pudo guardar tu voto. Avisa al organizador.");
+    return false;
   }
 }
 
@@ -1146,7 +1152,8 @@ async function enviarVoto() {
   const faltan = (r.categorias || []).filter((_, i) => !voto.picks[i]).length;
   if (faltan) { aviso("Te faltan " + faltan + " por votar."); return; }
 
-  await guardarVoto(true);
+  const guardado = await guardarVoto(true);
+  if (!guardado) return;
   voto.enviado = true;
   aviso("Voto enviado. Suerte.");
   pintar();

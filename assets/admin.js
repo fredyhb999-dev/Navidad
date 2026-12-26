@@ -81,6 +81,8 @@ async function iniciar() {
     if (E && E.avisoTarde) acomodarTarde();
   }, 3000);
 
+  // Si el panel dejó de pintar porque había un campo enfocado, se pone al día al salir.
+  app().addEventListener("focusout", () => setTimeout(pintar, 0));
   setInterval(actualizarReloj, 1000);
   setTimeout(() => { if (!E) pintar(); }, 2000);
 }
@@ -639,7 +641,7 @@ function etiquetaLarga(r) {
 function descripcionRonda(r) {
   if (!r) return "Preparando la siguiente ronda.";
   if (r.tipo === "busqueda") {
-    return `${r.busca} busca a ${r.amigo}. El resto solo responde con su seña.`;
+    return `${esc(r.busca)} busca a ${esc(r.amigo)}. El resto solo responde con su seña.`;
   }
   if (r.tipo === "personal") {
     return "Cada invitado tiene un reto distinto. Nadie más ve el de los demás.";
@@ -838,9 +840,12 @@ function enlazar() {
   }));
 
   const form = document.getElementById("formGente");
-  if (form) form.addEventListener("submit", (ev) => {
+  if (form) form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    agregarNombre(document.getElementById("nuevoNombre").value);
+    const campo = document.getElementById("nuevoNombre");
+    if (!campo) return;
+    const agregado = await agregarNombre(campo.value);
+    if (agregado) campo.blur();
   });
 
   $$("[data-quitar]").forEach(b => b.addEventListener("click", () => quitarNombre(b.dataset.quitar)));
@@ -900,11 +905,7 @@ function enlazar() {
   if (volver) volver.addEventListener("click", async () => {
     if (!confirm("¿Volver al inicio? Se conservan los puntos.")) return;
     await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
-    await store.setEstado({
-      fase: "lobby", ronda: 0, guion: null, finRonda: 0, campana: null,
-      avisoTarde: null, ultimoCastigo: null, cierres: {}, restantePausa: null,
-      abierta: null, castigoRonda: null, avisoRonda: null
-    });
+    await store.setEstado(estadoLobby());
     aviso("De vuelta al inicio. Los puntos siguen ahí.");
   });
 
@@ -929,7 +930,7 @@ function enlazar() {
 
   $$("[data-limpiar-usados]").forEach(b => b.addEventListener("click", async () => {
     if (!confirm("¿Borrar el historial de actividades usadas? Volverán a poder salir desde el principio.")) return;
-    await store.setEstado({ usados: {} });
+    await store.setEstado({ usados: null });
     aviso("Historial de usadas borrado.");
   }));
 
@@ -972,15 +973,16 @@ function enlazar() {
 /* ---------- invitados ---------- */
 
 async function agregarNombre(crudo) {
-  if (E.fase === "final") { aviso("La partida terminó: la lista está cerrada."); return; }
+  if (E.fase === "final") { aviso("La partida terminó: la lista está cerrada."); return false; }
   const nombre = String(crudo || "").trim().replace(/\s+/g, " ");
-  if (!nombre) return;
-  if (nombre.length > 18) { aviso("Máximo 18 letras por nombre."); return; }
+  if (!nombre) return false;
+  if (nombre.length > 18) { aviso("Máximo 18 letras por nombre."); return false; }
   const nombres = E.gente || [];
-  if (nombres.some(n => norm(n) === norm(nombre))) { aviso("Ese nombre ya está anotado."); return; }
-  if (nombres.length >= MAX_GENTE) { aviso(`Máximo ${MAX_GENTE} invitados.`); return; }
+  if (nombres.some(n => norm(n) === norm(nombre))) { aviso("Ese nombre ya está anotado."); return false; }
+  if (nombres.length >= MAX_GENTE) { aviso(`Máximo ${MAX_GENTE} invitados.`); return false; }
   await store.setEstado({ gente: [...nombres, nombre] });
   aviso(nombre + " agregado.");
+  return true;
 }
 
 async function quitarNombre(nombre) {
@@ -998,49 +1000,8 @@ async function acomodarTarde() {
   const nombre = avisoTarde.nombre;
   if (ultimoAviso === nombre + avisoTarde.at) return;
 
-  const res = await store.txEstado((est) => {
-    if (!est.avisoTarde || est.avisoTarde.nombre !== nombre) return null;
-    const guion = est.guion;
-    if (!guion) return { avisoTarde: null };
-    if (guion.rondas.some(r => r.busca === nombre)) return { avisoTarde: null };
-
-    let usados = usadosConGuion(est.usados, guion);
-    const rondas = guion.rondas.map(r => ({
-      ...r,
-      retos: r.retos ? { ...r.retos } : r.retos,
-      marca: r.marca ? { ...r.marca } : r.marca
-    }));
-
-    const desde = est.ronda + 1;
-    rondas.forEach((r) => {
-      if (r.tipo !== "personal" || r.n < desde || !r.retos || r.retos[nombre] !== undefined) return;
-      const sel = elegirItemDe("retos", C, usados, { rng: Math.random });
-      if (!sel) return;
-      r.retos[nombre] = sel.indice;
-      usados = marcarEnUsados(usados, "retos", [sel.clave]);
-      r.marca = anotarEnMarca(r.marca, "retos", [sel.clave]);
-    });
-
-    const nueva = rondaTardia(rondas.length + 1, nombre, est.gente, C, usados);
-    if (nueva) rondas.push(nueva);
-
-    const patch = { guion: { rondas, total: rondas.length }, avisoTarde: null };
-
-    /* Si la ronda de preguntas abiertas está corriendo y aún hay tiempo, entra a la fila. */
-    const ab = est.abierta;
-    if (ab && ab.ronda === est.ronda && (ab.partida || 0) === (est.partida || 0) &&
-        !relojAgotado(est) && Array.isArray(ab.orden) &&
-        !ab.orden.includes(nombre) && ab.turno < ab.orden.length) {
-      const orden = ab.orden.slice();
-      const desdeTurno = Math.min(orden.length, (ab.turno || 0) + 1);
-      const pos = desdeTurno + Math.floor(Math.random() * (orden.length - desdeTurno + 1));
-      orden.splice(pos, 0, nombre);
-      patch.abierta = { ...ab, orden };
-    }
-    return patch;
-  });
-
-  if (res) {
+  const ok = await acomodarEntradaTardia(store, C, nombre).catch(() => false);
+  if (ok) {
     ultimoAviso = nombre + avisoTarde.at;
     aviso(nombre + " entra tarde: búsqueda al final.");
   }
@@ -1065,21 +1026,14 @@ async function comenzar() {
   const ahora = Date.now();
 
   await limpiarVestigios(store, E, GENTE, MISIONES, VOTOS, EVENTOS);
-
-  await Promise.all(nombres.map(nombre =>
-    store.setDoc(COL.gente, claveGente(nombre), {
-      puntos: {}, hechos: {}, intentos: {}, castigos: [], mision: null, visto: 0,
-      tarde: false, rondaEntrada: 0
-    }).catch(() => {})
-  ));
+  await limpiarFichasGente(store, nombres, false);
 
   await store.setEstado({
+    ...estadoLobby(),
     titulo, fase: "jugando", ronda: 1, rondas: guion.total, minutos, rondasSubasta,
     inicio: ahora, finRonda: ahora + minutos * 60000,
     guion, gente: nombres, semilla, partida: ahora,
-    campana: null, avisoTarde: null, ultimoCastigo: null, alexa: E.alexa || null,
-    cierres: {}, restantePausa: null, teleQr: false,
-    abierta: null, castigoRonda: null, avisoRonda: null,
+    alexa: E.alexa || null,
     usados: aplicarMarca(usadosBase, guion.rondas[0] && guion.rondas[0].marca)
   });
 

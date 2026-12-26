@@ -1,0 +1,8 @@
+{
+  "name": "mision-secreta-navidad",
+  "private": true,
+  "description": "Juego de fiesta de Navidad con misión secreta y subasta de regalos",
+  "scripts": {
+    "verificar": "node verificar.cjs"
+  }
+}

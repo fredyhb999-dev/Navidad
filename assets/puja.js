@@ -22,6 +22,7 @@ async function iniciar() {
   store.estado((est) => { E = est; pintar(); });
 
   yo = localStorage.getItem("nv_yo") || null;
+  app().addEventListener("focusout", () => setTimeout(pintar, 0));
   setTimeout(pintar, 1800);
 }
 

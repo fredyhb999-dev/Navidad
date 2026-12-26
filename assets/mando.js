@@ -57,6 +57,7 @@ async function iniciar() {
   });
   store.eventos((todos) => { EVENTOS = todos || {}; });
 
+  app().addEventListener("focusout", () => setTimeout(pintar, 0));
   setInterval(actualizarReloj, 1000);
   setTimeout(pintar, 1500);
 }
@@ -209,8 +210,8 @@ function etiqueta(r) {
 function enlazar() {
   const pausar = document.getElementById("pausar");
   if (pausar) pausar.addEventListener("click", async () => {
-    await alternarFase(store);
-    aviso(E && E.fase === "pausa" ? "En pausa." : "Corriendo.");
+    const res = await alternarFase(store);
+    aviso(res && res.fase === "pausa" ? "En pausa." : "Corriendo.");
   });
 
   const siguiente = document.getElementById("siguiente");

@@ -98,7 +98,7 @@ function pintarQr() {
 
   if (!on) { caja.innerHTML = ""; return; }
 
-  const url = urlBase() + "index.html";
+  const url = urlBase() + "index.html" + (modoDemo() ? "?demo=1" : "");
   const svg = qrSvg(url);
   caja.innerHTML = `
     <div class="tv-qr">
@@ -124,6 +124,7 @@ function vistaLobby() {
     return d.entro || d.visto;
   }).length;
   document.getElementById("tvEstado").textContent = "En espera";
+  document.getElementById("tvEstado").className = "pill search";
 
   return `<div class="tv-entrada" role="status"><i></i>${dentro} de ${anotados.length || "—"} ya entraron</div>`;
 }

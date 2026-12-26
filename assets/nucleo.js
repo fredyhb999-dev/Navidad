@@ -37,6 +37,28 @@ function crearStoreDemo() {
       return v ? JSON.parse(v) : porDefecto;
     } catch (e) { return porDefecto; }
   };
+  /* Los eventos se guardan como mapa por id, igual que en Firestore. */
+  const leerEventos = () => {
+    const crudo = leer("eventos", {});
+    if (Array.isArray(crudo)) {
+      const mapa = {};
+      crudo.filter(Boolean).forEach((e, i) => {
+        const id = e.id || ("e" + i + "_" + Math.random().toString(36).slice(2, 6));
+        mapa[id] = { ...e, id };
+      });
+      return mapa;
+    }
+    return crudo || {};
+  };
+  const valorInicial = (tipo) => ({
+    estado: () => leer("estado", null),
+    contenido: () => leer("contenido", null),
+    gente: () => leer("gente", {}),
+    misiones: () => leer("misiones", {}),
+    eventos: () => leerEventos(),
+    votos: () => leer("votos", {}),
+    subasta: () => (leer("subasta", {}) || {}).principal || null
+  }[tipo])();
   const escribir = (k, v) => {
     localStorage.setItem(P + k, JSON.stringify(v));
     if (canal) canal.postMessage(k);
@@ -48,7 +70,7 @@ function crearStoreDemo() {
       contenido: ["contenido", leer("contenido", null)],
       gente: ["gente", leer("gente", {})],
       misiones: ["misiones", leer("misiones", {})],
-      eventos: ["eventos", leer("eventos", [])],
+      eventos: ["eventos", leerEventos()],
       votos: ["votos", leer("votos", {})],
       subasta: ["subasta", (leer("subasta", {}) || {}).principal || null]
     }[k];
@@ -61,29 +83,24 @@ function crearStoreDemo() {
 
   const suscribir = (tipo, cb) => {
     oyentes[tipo].push(cb);
-    const inicial = {
-      estado: () => leer("estado", null),
-      contenido: () => leer("contenido", null),
-      gente: () => leer("gente", {}),
-      misiones: () => leer("misiones", {}),
-      eventos: () => leer("eventos", []),
-      votos: () => leer("votos", {}),
-      subasta: () => (leer("subasta", {}) || {}).principal || null
-    }[tipo]();
-    setTimeout(() => cb(inicial), 0);
+    // Se lee al disparar el aviso, no antes: si hubo un cambio mientras
+    // tanto, el primer valor no puede tapar el estado más reciente.
+    setTimeout(() => cb(valorInicial(tipo)), 0);
     return () => { oyentes[tipo] = oyentes[tipo].filter(x => x !== cb); };
   };
 
   /* En demo se guarda con nombres cortos; la app usa COL.*. */
   const corto = (nombre) => String(nombre).replace(/^nv_/, "");
 
-  const txDoc = async (coleccion, id, fn) => {
+  const txDoc = async (coleccion, id, fn, crearSiFalta = false, reemplazar = false) => {
     coleccion = corto(coleccion);
     const todo = leer(coleccion, {});
-    const actual = todo[id] || {};
+    const existe = Object.prototype.hasOwnProperty.call(todo, id);
+    if (!existe && !crearSiFalta) return null;
+    const actual = existe ? todo[id] : {};
     const salida = fn({ ...actual });
     if (salida === null || salida === undefined) return null;
-    todo[id] = { ...actual, ...salida };
+    todo[id] = reemplazar ? salida : { ...actual, ...salida };
     escribir(coleccion, todo);
     return todo[id];
   };
@@ -119,7 +136,9 @@ function crearStoreDemo() {
       escribir("estado", { ...actual, ...patch });
     },
     async txEstado(fn) { return txEstado(fn); },
-    async txDoc(coleccion, id, fn) { return txDoc(coleccion, id, fn); },
+    async txDoc(coleccion, id, fn, crearSiFalta = false, reemplazar = false) {
+      return txDoc(coleccion, id, fn, crearSiFalta, reemplazar);
+    },
     async setDoc(coleccion, id, datos) {
       coleccion = corto(coleccion);
       if (coleccion === "estado") return this.setEstado(datos);
@@ -136,14 +155,26 @@ function crearStoreDemo() {
     },
     async borrarDoc(coleccion, id) {
       coleccion = corto(coleccion);
+      if (coleccion === "eventos") {
+        const eventos = leerEventos();
+        delete eventos[id];
+        escribir("eventos", eventos);
+        return;
+      }
       const todo = leer(coleccion, {});
       delete todo[id];
       escribir(coleccion, todo);
     },
     async addEvento(ev) {
-      const lista = leer("eventos", []);
-      lista.unshift({ ...ev, id: "e" + Date.now() + Math.random().toString(36).slice(2, 6) });
-      escribir("eventos", lista.slice(0, 400));
+      const eventos = leerEventos();
+      const id = "e" + Date.now() + Math.random().toString(36).slice(2, 6);
+      eventos[id] = { ...ev, id, at: (ev && ev.at) || Date.now() };
+      const ids = Object.keys(eventos);
+      if (ids.length > 400) {
+        ids.sort((a, b) => (eventos[b].at || 0) - (eventos[a].at || 0));
+        ids.slice(400).forEach(k => { delete eventos[k]; });
+      }
+      escribir("eventos", eventos);
     }
   };
 }
@@ -192,7 +223,7 @@ function crearStoreFire() {
     txEstado(fn) {
       return this.txDoc(COL.estado, "principal", fn, true);
     },
-    async txDoc(nombre, id, fn, crearSiFalta = false) {
+    async txDoc(nombre, id, fn, crearSiFalta = false, reemplazar = false) {
       const ref = db.collection(nombre).doc(id);
       return db.runTransaction(async (t) => {
         const snap = await t.get(ref);
@@ -200,7 +231,8 @@ function crearStoreFire() {
         if (!snap.exists && !crearSiFalta) return null;
         const salida = fn({ ...actual });
         if (salida === null || salida === undefined) return null;
-        t.set(ref, salida, { merge: true });
+        if (reemplazar) t.set(ref, salida);
+        else t.set(ref, salida, { merge: true });
         return { ...actual, ...salida };
       });
     },

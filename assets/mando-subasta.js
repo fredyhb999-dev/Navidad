@@ -36,6 +36,7 @@ async function iniciar() {
   store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarSubasta(); pintar(); });
   store.eventos((todos) => { EVENTOS = todos || {}; });
 
+  app().addEventListener("focusout", () => setTimeout(pintar, 0));
   setTimeout(pintar, 1500);
 }
 

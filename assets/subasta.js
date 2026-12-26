@@ -44,6 +44,7 @@ async function iniciar() {
   }
   store.subasta((sub) => { S = sub; pintar(); });
 
+  app().addEventListener("focusout", () => setTimeout(pintar, 0));
   setTimeout(pintar, 1800);
 }
 
@@ -442,8 +443,7 @@ async function preparar() {
       : "Ya empezó la subasta. Se borrarán las pujas, las cartas y el reparto. ¿Reiniciarla desde cero?";
     if (!confirm(texto)) return;
   }
-  const estado = sbEstadoInicial(E, GENTE, VOTOS);
-  await store.setDoc(COL.subasta, "principal", estado);
+  await sbTx(store, () => sbEstadoInicial(E, GENTE, VOTOS));
   aviso("Subasta reiniciada.");
 }
 
