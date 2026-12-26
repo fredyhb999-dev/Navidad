@@ -8,16 +8,19 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 | Valor | Cantidad | Para qué |
 |---|---|---|
+| `version` | 2 | Versión del estado de la subasta; los documentos de otra versión se descartan. |
 | `tasa` | 258 | SnowCoins por cada punto |
 | `minimo` | 100 | Puja mínima en SnowCoins |
 | `robo` | 516 | Lo que quita la carta Avaricia |
+| `pausaCatafixiaMs` | 60000 | Pausa fija tras cambiar por una caja de catafixia (1 minuto) |
+| `accionesMs` | 300000 | Tiempo de las acciones en vivo (5 minutos) |
+| `esperaMs` | 120000 | Tiempo entre rondas antes de la siguiente puja (2 minutos) |
 
 ## Arranque
 
-- `sbAsegurar()` (en `assets/subasta-comun.js`) crea la subasta sola cuando el estado queda en `fase: "final"` y hay invitados. Se llama desde el menú, el panel, los dos mandos y la consola de la subasta.
-- Una subasta solo vale si su `partida` coincide con la de la partida actual (`sbVigente`). Si se juega otra partida, se arma una subasta nueva.
-- Si se cambian las rondas de subasta antes de la primera puja, se vuelve a repartir todo. Si la subasta ya empezó, el cambio se aplica al reiniciarla.
-- «Reiniciar subasta» (en la consola) vuelve a repartir carteras, lotes, cajas y cartas desde cero, con los puntos que haya en ese momento.
+- `sbAsegurar()` (en `assets/subasta-comun.js`) crea la subasta sola cuando el estado queda en `fase: "final"` y hay invitados. Se llama desde el menú, el panel, los dos mandos y la consola de la subasta (no desde la tele).
+- Una subasta solo vale si su `version` es la actual y su `partida` coincide con la de la partida actual (`sbVigente`). Si no, se arma una subasta nueva.
+- «Reiniciar subasta» (en la consola y en el mando) vuelve a repartir carteras, lotes, cajas y cartas desde cero, con los puntos que haya en ese momento.
 
 ## Carteras y puntos
 
@@ -28,72 +31,122 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 ## Lotes y cajas
 
-- Con `n` invitados y `r` rondas de subasta (1, 2 o 3; se elige en el panel y por defecto es 1) se reparten `n × r` lotes de subasta (`L1`, `L2`…) más `n` cajas de catafixia (`C1`, `C2`…). En total, `n × (r + 1)` regalos.
+- Al inicio hay `n` cajas de catafixia (`C1`, `C2`…) con `n` invitados.
+- Los lotes de subasta (`L1`, `L2`, `L3`…) los fabrica la app solos (`sbNuevoLote`): siempre hay al menos un lote listo en la cola (`sbAsegurarCola`). No hay tope de rondas: la subasta sigue hasta que el organizador pulsa «Terminar subasta».
 - La app solo lleva el número de cada lote y una frase de «podría ser». El contenido real lo administra el organizador por su cuenta.
 - Cada lote y cada caja tienen dos frases al azar: `pista` (la que se ve mientras se puja) y `contenido` (la que se muestra al abrirse). Las frases se renuevan al poner el lote en juego y al convertirse en caja.
 
 ## Fases
 
-`lobby` → `puja` ⇄ `empate` → `revelada` → `abierta` → `cartas` → (`puja` de nuevo o `final`).
+`lobby` → `puja` → `revelada` → `abierta` → `cartas` → `acciones` → `espera` → `puja`…, y en cualquier momento se puede llegar a `final`. Si la puja queda desierta: `puja` → `cartas` directo.
 
 | Fase | Qué pasa |
 |---|---|
-| `lobby` | Los invitados entran y ven su cartera. Todavía no se puja. |
-| `puja` | El lote actual está en juego y las pujas están abiertas. El organizador las cierra. |
-| `empate` | Varias pujas empataron en el monto más alto. Se resuelve con un reto: el organizador elige al ganador y paga su puja. |
-| `revelada` | El ganador ya pagó y tiene el lote cerrado. Solo él decide su catafixia en su celular. El organizador puede cerrarla por él con «Que se quede con su regalo». |
-| `abierta` | El ganador ya decidió y el regalo se abre: todos ven qué le tocó. |
-| `cartas` | Momento de las cartas: se muestran los efectos de la ronda y se pueden usar cartas de poder. El organizador pasa a la siguiente ronda o termina la subasta. |
+| `lobby` | Los invitados entran y ven su cartera. Todavía no se puja. El organizador pulsa «Comenzar la primera puja». |
+| `puja` | El lote actual está en juego y las pujas están abiertas. Se cierra sola cuando ya decidieron todos los habilitados, o con la emergencia «Cerrar puja». |
+| `revelada` | El ganador ya pagó y tiene el lote cerrado. Solo él decide su catafixia en su celular. Emergencia: «Que se quede con su regalo». |
+| `abierta` | El ganador ya decidió y el regalo se abre. Si cambió por una caja hay una pausa fija de 1 minuto antes de habilitar «Listo para continuar»; si se quedó con su lote, se habilita al momento. Emergencias: «Dar por listo» y «Saltar espera» (solo con la pausa activa). |
+| `cartas` | Momento de las cartas: se ejecutan y muestran las automáticas y las vencidas; cada integrante con cartas de poder disponibles puede usar las que quiera y pulsa «Ya estoy listo». Emergencia: «Cerrar el momento de las cartas». |
+| `acciones` | 5 minutos de acciones en vivo. La tele marca la cuenta atrás; al llegar a cero sigue sola. Emergencia: «Saltar espera». |
+| `espera` | 2 minutos antes de la siguiente puja. La tele marca la cuenta atrás; al llegar a cero empieza sola la siguiente puja. Emergencia: «Saltar espera». |
 | `final` | La subasta terminó y el reparto queda a la vista. |
 
 ## Pujas
 
-- Cada jugador puede pujar una vez y cambiar su puja mientras las pujas sigan abiertas. La puja es un número entero de SnowCoins, mínimo 100 y máximo lo que tenga en su cartera.
-- No puede pujar quien tenga `Pereza` en la ronda en curso (`sinPuja`).
-- Si un jugador ya tiene tantos regalos como rondas de subasta (`tope`) y a otro le falta al menos uno, no puede pujar hasta que todos tengan regalo. Así nadie se queda sin oportunidad.
-- Al cerrar las pujas se descartan las que no cumplan las reglas (mínimo, cartera o jugador bloqueado):
-  - **Sin pujas válidas**: el lote es para el jugador sin regalo que tenga menos cartera (desempate alfabético; si todos tienen regalo, el de menos cartera de todos) y paga `min(258, su cartera)`.
-  - **Empate en el monto más alto**: pasa a `empate` y se resuelve con un reto. El ganador paga el monto de su puja.
+- Hay rondas ilimitadas. Cualquiera puede pujar si tiene al menos 100 SC y no trae Pereza en la ronda; tener regalos no limita.
+- Cada habilitado decide una sola vez por ronda desde su celular con tres acciones:
+  - «Guardar puja»: guarda un borrador que puede cambiar; no cuenta como enviado.
+  - «Enviar puja»: cierra su decisión; ya no se puede cambiar.
+  - «No puja»: cierra su decisión sin pujar.
+- Solo cuenta lo enviado. «x de y ya enviaron» cuenta pujas enviadas y «No puja» de los habilitados (≥ 100 SC y sin Pereza en la ronda).
+- La ronda se cierra sola cuando ya decidieron todos los habilitados. Si alguien no envía, el organizador puede cerrarla con la emergencia «Cerrar puja».
+- Si al abrir una ronda no hay habilitados, se cierra sola como desierta.
+- Al cerrar se descartan las pujas que no cumplan las reglas (mínimo, cartera o jugador bloqueado por Pereza):
+  - **Sin pujas válidas** (todos «No puja» o cierre de emergencia sin pujas): el lote queda desierto, vuelve al final de la cola para otra ronda, no se cobra a nadie y se pasa directo al momento de las cartas.
+  - **Empate en el monto más alto**: gana quien haya enviado primero su puja (orden de llegada a la base, no la hora del celular).
   - **Un solo monto más alto**: ese jugador gana, paga su puja y recibe el lote cerrado.
 - Al ganar se descuenta la puja de la cartera (nunca queda negativa).
+- La puja es un número entero de SnowCoins, mínimo 100 y máximo lo que tenga en su cartera.
 
 ## Catafixia
 
-- En cuanto gana un lote, el ganador elige en su celular entre quedárselo o cambiarlo por una caja de catafixia sin dueño.
-- Si se lo queda, el lote se abre y se muestra su contenido.
-- Si cambia por una caja: la caja pasa a ser suya y se abre; el lote que ganó se convierte en una caja de catafixia sin dueño, con frases nuevas, disponible para los siguientes ganadores.
-- El cambio no mueve SnowCoins. La decisión se toma una sola vez; la consola y el mando de la subasta pueden cerrarla por el ganador con «Que se quede con su regalo» si no elige a tiempo.
+- En cuanto gana un lote, el ganador elige en su celular entre «Catafixia» (cambiarlo por una caja de catafixia sin dueño) o «Me quedo con mi regalo».
+- Si se lo queda, el lote se abre y se muestra su contenido; «Listo para continuar» se habilita al momento.
+- Si cambia por una caja: la caja pasa a ser suya y se abre; el lote que ganó se convierte en una caja de catafixia sin dueño, con frases nuevas, disponible para los siguientes ganadores. Hay una pausa fija de 1 minuto antes de habilitar «Listo para continuar»; en la tele se ve el regalo abierto y la cuenta atrás.
+- El cambio no mueve SnowCoins. La decisión se toma una sola vez.
+- Cuando el ganador pulsa «Listo para continuar», empieza el momento de las cartas. Si no está listo tras la pausa, sigue esperando a que pulse.
+- Emergencias: «Que se quede con su regalo» en `revelada` (decide por él); «Dar por listo» en `abierta` (empieza el momento de las cartas aunque la pausa siga o no haya pulsado); «Saltar espera» en `abierta` con la pausa activa solo quita el tiempo restante y habilita «Listo para continuar» (no inicia las cartas por sí solo).
 
 ## Cartas
 
-- Las cartas son secretas: solo las ve el organizador en la consola y cada dueño en su celular. La tele no dice nada hasta que se ejecutan.
-- Cada carta tiene un dueño, una `ronda` (desde cuál se puede usar) y un `limite` (la ronda en que vence). Las iniciales son de la ronda 1. Las que se crean durante una ronda (por cadena, por Avaricia o enviadas por el organizador) son para la ronda siguiente.
+- Las cartas son secretas: solo las ve el organizador en la consola y el mando, y cada dueño en su celular. La tele no dice nada hasta que se ejecutan.
+- Cada carta tiene un dueño, una `ronda` (desde cuál se puede usar) y un `limite` (la ronda en que vence). Criterio de vencida: `limite < ronda` actual. Las iniciales tienen ronda 1 y límite 1.
+- Las que se crean durante una ronda (por cadena, por Avaricia o enviadas por el organizador según la fase) son para la ronda siguiente, salvo las enviadas por el organizador antes de que llegue el momento de las cartas de la ronda en curso.
 - Hay dos tipos: **poder** (el dueño elige objetivo y la usa) y **castigo** (no se puede usar: se cumple sola).
 
 | Carta | Tipo | Qué hace |
 |---|---|---|
-| Gula | poder | Se come un regalo que ya tenga dueño: el regalo pasa a ser suyo. |
+| Gula | poder | Se come un regalo que ya tenga dueño (no propio): el regalo pasa a ser suyo. |
 | Envidia | poder | Si ya tiene regalo, lo cambia por el de otro jugador; si no tiene, le quita uno a otro. |
 | Avaricia | poder | Le quita hasta 516 SC a otro jugador (lo que tenga, si es menos) y la víctima recibe un Vale de regalo para la ronda siguiente. |
-| Ira | poder | Un regalo con dueño vuelve a la subasta: queda sin dueño, abierto y al final de la cola. |
+| Ira | poder | Un regalo con dueño (no propio) vuelve a la subasta: queda sin dueño, abierto y al final de la cola. |
 | Lujuria | poder | Obliga a dos jugadores con regalo a intercambiar uno de sus regalos. |
-| Vale de regalo | poder | Toma un regalo de la cola de la subasta y se lo queda abierto. No se envía desde el panel: se obtiene con Avaricia. |
+| Vale de regalo | poder | Toma un regalo de la cola de la subasta y se lo queda abierto. No se envía desde el panel: se obtiene con Avaricia y vale para la ronda siguiente. |
 | Soberbia | castigo | Pierde el último regalo que ganó, que vuelve a la subasta al final de la cola. |
 | Pereza | castigo | Devuelve el último regalo que ganó a la subasta y no puja la ronda siguiente. |
 
-- **Uso manual:** una carta de poder se puede usar en las fases `abierta` o `cartas`, siempre que la ronda en curso sea igual o mayor que la `ronda` de la carta. El organizador también puede ejecutar cualquier carta desde la consola o el mando de la subasta, con objetivo elegido o automático.
-- **Cartas que se cumplen solas:** al pasar al momento de las cartas (`sbPasar`) se disparan con objetivo automático las cartas vencidas de rondas anteriores. Después, si en la ronda no hubo ningún uso manual ni cartas vencidas, se disparan también las cartas de la propia ronda que nadie usó. Las de tipo castigo (Soberbia y Pereza) se aplican así sobre su dueño.
-- **Cadena de cartas:** cada vez que se ejecuta una carta de poder (menos el Vale) se crea una carta nueva secreta para un jugador al azar que tenga menos de 2 cartas activas. Se reparten como máximo `n + 2` cartas por cadena, contando las 2 iniciales. La carta nueva sale de:
+### Momento de las cartas
+
+- Al llegar al momento de las cartas (`sbEntrarCartas`) se ejecutan solas, en orden cronológico (ronda, límite y orden de creación), las cartas automáticas (Soberbia y Pereza disponibles en la ronda) y las vencidas (sin usar y con `limite` < ronda actual). Si una no se puede aplicar, se marca usada «Sin efecto».
+- La lista de eventos se muestra en la tele, un renglón por carta con el detalle de lo que hizo; no se borra dentro de la ronda y se limpia al empezar la siguiente (también se muestra durante `acciones`).
+- Después, cada integrante con cartas de poder disponibles en la ronda (sin usar, con `ronda` ≤ ronda actual) puede usar las que quiera desde su celular. El uso manual solo se permite en `cartas`; si el objetivo no vale, la carta no se consume.
+- Solo los que tienen cartas de poder disponibles deben pulsar «Ya estoy listo», las usen o no. Quien no tiene cartas no pulsa nada.
+- «Ya estoy listo» cuenta en cuanto se pulsa aunque queden cartas sin usar; no hay 15 s ni 30 s de gracia. Después de pulsarlo ya no se pueden usar cartas esa ronda.
+- Las cartas que no se usen quedan pendientes y se ejecutan solas al inicio del momento de las cartas de la ronda siguiente como vencidas.
+- El momento se cierra cuando todos los que tenían cartas disponibles pulsaron «Ya estoy listo». Si nadie tiene cartas disponibles al entrar, pasa directo a `acciones`.
+- No hay tope de tiempo en `cartas`. La emergencia «Cerrar el momento de las cartas» da por listos a todos.
+
+### Cartas que envía y ejecuta el organizador
+
+- **Enviar carta** (consola y mando): se puede en cualquier fase menos `final`; no se ofrece Vale. La carta queda secreta y es para el siguiente momento de cartas que ocurra:
+  - misma ronda si aún no llega (`lobby` → ronda 1; `puja`, `revelada` o `abierta` → ronda actual);
+  - ronda siguiente si ya pasó (`acciones` o `espera` → ronda actual + 1).
+  - Si `cartas` está abierto: los castigos enviados se ejecutan al enviarlos (con objetivo automático; «Sin efecto» si no se pueden aplicar) y las de poder quedan para la ronda siguiente.
+- **Ejecutar carta** (emergencia, consola y mando): solo en `abierta` o `cartas`; permite cartas disponibles (sin usar y con `ronda` ≤ ronda actual). No consume cartas futuras. Si no se puede aplicar con el objetivo elegido (o con el automático), queda marcada usada «Sin efecto».
+- **Cadena de cartas:** cada vez que se ejecuta una carta de poder (menos el Vale) se crea una carta nueva secreta para un jugador al azar que tenga menos de 2 cartas activas. Se reparten como máximo `n + 2` cartas por cadena, contando las 2 iniciales. La carta nueva es para la ronda siguiente y sale de:
   1. El primer título de pecado que haya ganado el jugador (Soberbia, Avaricia, Lujuria, Ira, Gula, Envidia o Pereza).
   2. Si no tiene título de pecado y está entre los dos de menos puntos, una carta de poder al azar.
   3. En cualquier otro caso, un castigo al azar (Soberbia o Pereza).
-- El organizador también puede enviar una carta nueva a cualquier jugador desde la consola o el mando; esas cartas no cuentan para el límite de la cadena.
+- Las cartas enviadas por el organizador no cuentan para el límite de la cadena.
 
-## Reparto final
+## Cuentas regresivas y avance solo
 
-- «Terminar y repartir sobrantes» pide confirmación y pasa la subasta a `final`.
-- Las cajas de catafixia que quedaron sin dueño se reparten al azar entre los invitados (siempre hay una caja sin dueño por invitado, así que toca una a cada uno) y se abren para que todos vean su contenido.
-- Los lotes de subasta que quedaron sin dueño se dejan como están.
+- Los relojes se ven solo en la tele: 1 minuto de pausa de catafixia (`abierta`), 5 minutos de acciones en vivo (`acciones`) y 2 minutos entre rondas (`espera`).
+- En el celular el ganador ve su botón «Listo para continuar» bloqueado sin reloj. Los celulares, la consola y el mando no muestran números de espera; en `espera` dicen «La siguiente puja está por comenzar».
+- La primera puja la arranca el organizador con «Comenzar la primera puja»; las siguientes empiezan solas al llegar a cero.
+- Las fechas límite viven en el estado de la subasta (`pausaCatafixiaHasta`, `accionesHasta`, `esperaHasta`). Cualquier pantalla abierta llama a `sbAutoSiToca` y, si toca, `sbAuto` aplica la transición vencida una sola vez mediante una transacción.
+- «Saltar espera» (emergencia): en `acciones` termina los 5 minutos y sigue (a `espera`, o a `final` si hay terminación pendiente); en `espera` empieza ya la siguiente puja (o reparte si hubiera terminación pendiente); en `abierta` con pausa activa solo quita la pausa.
+
+## Terminar subasta y reparto final
+
+- «Terminar subasta» está en la consola y en el mando, no aparece en `lobby` y pide confirmación.
+- En una ronda (`puja`, `revelada`, `abierta`, `cartas` o `acciones`): la ronda actual se juega completa (incluido el momento de las cartas y los 5 minutos de acciones en vivo) y después se reparte sin la espera de 2 minutos. Mientras está pendiente se indica «Última ronda».
+- En la espera de 2 minutos (`espera`): termina y reparte al momento.
+- En `final`: las cajas de catafixia que quedaron sin dueño se reparten al azar entre los invitados y se abren para que todos vean su contenido. Los lotes de subasta que quedaron sin dueño se dejan como están.
 - El reparto final se ve en la consola, en la tele de la subasta y en el mando de la subasta.
+
+## Controles normales y de emergencia
+
+En el proceso normal el organizador solo necesita «Comenzar la primera puja», «Enviar carta» (en cualquier momento menos en `final`) y «Terminar subasta». El resto son controles de emergencia, separados en la consola y en el mando:
+
+| Emergencia | Cuándo aparece | Qué hace |
+|---|---|---|
+| Cerrar puja | `puja` | Cierra las pujas con lo enviado. |
+| Que se quede con su regalo | `revelada` | Decide por el ganador que se queda con su lote. |
+| Dar por listo | `abierta` | Da por listo al ganador y empieza el momento de las cartas. |
+| Saltar espera | `abierta` con pausa, `acciones`, `espera` | En `abierta` solo quita la pausa; en `acciones` y `espera` adelanta el avance. |
+| Cerrar el momento de las cartas | `cartas` | Da por listos a todos y pasa a `acciones`. |
+| Ejecutar carta | `abierta` o `cartas` | Ejecuta una carta disponible; si no se puede aplicar, «Sin efecto». |
+| Reiniciar subasta | Consola (siempre); mando (fuera de `final`) | Vuelve a repartir todo desde cero. |
 
 Para empezar de cero después de la subasta, ver «Terminar, reiniciar y nueva partida» en [juego.md](juego.md).

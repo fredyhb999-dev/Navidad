@@ -14,25 +14,91 @@ function sbRegalos(s, nombre) {
   return Object.values((s && s.lotes) || {}).filter(l => l.dueno === nombre);
 }
 
+function sbVersionValida(s) {
+  return !!s && s.version === SUB.version;
+}
+
 function sbDisponible(s, carta) {
   return !!carta && !carta.usada && (s.ronda || 0) >= (carta.ronda || 1);
 }
 
+function sbBloqueadoPereza(s, nombre) {
+  return (s.sinPuja || {})[nombre] === s.ronda;
+}
+
+/* Habilitados para decidir en la puja: tienen al menos la puja mínima y no traen Pereza. */
+function sbHabilitados(s) {
+  return sbNombres(s).filter(n =>
+    (s.cartera[n] || 0) >= SUB.minimo && !sbBloqueadoPereza(s, n)
+  );
+}
+
+function sbYaDecidio(s, nombre) {
+  return !!((s.pujas || {})[nombre]) || ((s.noPuja || {})[nombre] === s.ronda);
+}
+
+/* Enviadas cuenta pujas enviadas y «No puja» de los habilitados. */
+function sbEnviados(s) {
+  return sbHabilitados(s).filter(n => sbYaDecidio(s, n)).length;
+}
+
 function sbPuedePujar(s, nombre) {
   if (!s || s.fase !== "puja" || !s.pujasAbiertas) return false;
-  if ((s.sinPuja || {})[nombre] === s.ronda) return false;
-  const tope = Number(s.tope) || 1;
-  if (sbRegalos(s, nombre).length >= tope) {
-    const alguienSin = sbNombres(s).some(n => n !== nombre && sbRegalos(s, n).length === 0);
-    if (alguienSin) return false;
-  }
-  return true;
+  return sbHabilitados(s).includes(nombre) && !sbYaDecidio(s, nombre);
+}
+
+/* Solo los que tienen cartas de poder disponibles en la ronda deben pulsar «Ya estoy listo». */
+function sbCartasUsables(s, nombre) {
+  return Object.values((s && s.cartas) || {}).filter(c => {
+    if (c.dueno !== nombre || !sbDisponible(s, c)) return false;
+    const dato = SUB.cartas[c.clave];
+    return !!dato && dato.tipo === "poder";
+  });
+}
+
+function sbListosFaltan(s) {
+  return (s.esperandoListo || []).filter(n => !(s.listos || []).includes(n));
+}
+
+function sbPausaCatafixiaRestante(s, ahora = Date.now()) {
+  if (!s || s.fase !== "abierta") return 0;
+  return Math.max(0, (s.pausaCatafixiaHasta || 0) - ahora);
+}
+
+function sbPausaCatafixiaActiva(s, ahora = Date.now()) {
+  return sbPausaCatafixiaRestante(s, ahora) > 0;
+}
+
+/* ---------- lotes y estado inicial ---------- */
+
+function sbSeqCarta(id) {
+  const n = Number(String(id || "").replace(/\D/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function sbNuevoLote(s) {
+  s.seqLotes = (s.seqLotes || 0) + 1;
+  const id = "L" + s.seqLotes;
+  if (!s.lotes) s.lotes = {};
+  s.lotes[id] = {
+    id, nombre: "Lote " + s.seqLotes, tipo: "subasta",
+    dueno: null, abierto: false, ganado: 0,
+    pista: sbFrase(), contenido: sbFrase()
+  };
+  return id;
+}
+
+/* La cola siempre tiene al menos un lote listo para la siguiente puja. */
+function sbAsegurarCola(s) {
+  if (!s.lotes) s.lotes = {};
+  if (!Array.isArray(s.orden)) s.orden = [];
+  if (!s.orden.length) s.orden = s.orden.concat(sbNuevoLote(s));
+  return s;
 }
 
 function sbEstadoInicial(E, GENTE, VOTOS) {
   const nombres = (E && E.gente) || [];
   const total = nombres.length;
-  const rondas = Math.min(3, Math.max(1, Number(E && E.rondasSubasta) || 1));
   const cartera = {}, titulos = {}, puntos = {};
 
   nombres.forEach(nombre => {
@@ -46,18 +112,8 @@ function sbEstadoInicial(E, GENTE, VOTOS) {
   );
   const bajos = porPuntos.slice(0, 2);
 
-  /* Un lote por invitado y por ronda de subasta, más una caja por invitado. */
+  /* Una caja de catafixia por invitado; los lotes de subasta se fabrican solos. */
   const lotes = {};
-  const orden = [];
-  for (let i = 1; i <= total * rondas; i++) {
-    const id = "L" + i;
-    lotes[id] = {
-      id, nombre: "Lote " + i, tipo: "subasta",
-      dueno: null, abierto: false, ganado: 0,
-      pista: sbFrase(), contenido: sbFrase()
-    };
-    orden.push(id);
-  }
   for (let i = 1; i <= total; i++) {
     const id = "C" + i;
     lotes[id] = {
@@ -83,18 +139,26 @@ function sbEstadoInicial(E, GENTE, VOTOS) {
     };
   });
 
-  return {
-    fase: "lobby", ronda: 0, loteActual: null, orden, lotes,
-    pujas: {}, pujasAbiertas: false, ganador: null, empate: null, catafixia: null,
-    cartera, titulos, puntos, bajos, cartas, golpeManual: false, ultimo: null,
-    cartasEnviadas: 2, seq, sinPuja: {}, sobrantes: [], inicio: Date.now(),
-    partida: (E && E.partida) || 0, tope: rondas, rondasSubasta: rondas
+  const s = {
+    version: SUB.version,
+    fase: "lobby", ronda: 0, loteActual: null,
+    orden: [], lotes, seqLotes: 0,
+    pujas: {}, borradores: {}, noPuja: {}, pujasAbiertas: false, seqPujas: 0,
+    ganador: null, catafixia: null, desierta: null,
+    pausaCatafixiaHasta: null, accionesHasta: null, esperaHasta: null,
+    terminarPendiente: false,
+    esperandoListo: [], listos: [], eventos: [],
+    cartera, titulos, puntos, bajos, cartas,
+    cartasEnviadas: 2, seq, sinPuja: {}, sobrantes: [],
+    inicio: Date.now(), partida: (E && E.partida) || 0
   };
+  sbAsegurarCola(s);
+  return s;
 }
 
-/* Una subasta solo vale si es de la partida actual. */
+/* Una subasta solo vale si es de esta versión y de la partida actual. */
 function sbVigente(s, E) {
-  if (!s || !s.fase || !E) return false;
+  if (!sbVersionValida(s) || !s.fase || !E) return false;
   if (s.partida === undefined || s.partida === null) return false;
   return (s.partida || 0) === (E.partida || 0);
 }
@@ -107,19 +171,12 @@ function sbAsegurar(store, E, GENTE, VOTOS) {
   const nombres = E.gente || [];
   if (!nombres.length) return Promise.resolve(null);
 
-  const marca = [E.partida || 0, nombres.length, E.rondasSubasta || 1].join(":");
+  const marca = [E.partida || 0, nombres.length].join(":");
   if (sbAsegurando === marca) return Promise.resolve(null);
   sbAsegurando = marca;
 
   return store.txDoc(COL.subasta, "principal", (s) => {
-    if (sbVigente(s, E)) {
-      /* Si cambian las rondas antes de la primera puja, se vuelve a repartir. */
-      const rondas = Math.min(3, Math.max(1, Number(E.rondasSubasta) || 1));
-      if (s.fase === "lobby" && (Number(s.rondasSubasta) || 1) !== rondas) {
-        return sbEstadoInicial(E, GENTE, VOTOS);
-      }
-      return null;
-    }
+    if (sbVigente(s, E)) return null;
     return sbEstadoInicial(E, GENTE, VOTOS);
   }, true, true).catch((e) => {
     sbAsegurando = null;
@@ -134,27 +191,68 @@ function sbTx(store, fn) {
 }
 
 function sbClonar(s) {
+  const pujas = {};
+  Object.entries(s.pujas || {}).forEach(([n, p]) => { pujas[n] = { ...p }; });
   return {
     ...s,
     lotes: { ...(s.lotes || {}) },
     cartera: { ...(s.cartera || {}) },
     cartas: { ...(s.cartas || {}) },
     sinPuja: { ...(s.sinPuja || {}) },
-    pujas: { ...(s.pujas || {}) },
-    orden: ((s.orden || []).slice())
+    noPuja: { ...(s.noPuja || {}) },
+    borradores: { ...(s.borradores || {}) },
+    pujas,
+    orden: (s.orden || []).slice(),
+    eventos: (s.eventos || []).slice(),
+    esperandoListo: (s.esperandoListo || []).slice(),
+    listos: (s.listos || []).slice()
   };
 }
 
 /* ---------- pujas ---------- */
 
-function sbPujar(store, nombre, monto) {
+function sbMontoValido(s, nombre, monto) {
+  const m = Math.floor(Number(monto));
+  if (!Number.isFinite(m) || m < SUB.minimo || m > (s.cartera[nombre] || 0)) return null;
+  return m;
+}
+
+/* Guarda un borrador: no cuenta como enviado y se puede cambiar. */
+function sbGuardarPuja(store, nombre, monto) {
   return sbTx(store, (s) => {
-    if (!sbPuedePujar(s, nombre)) return null;
-    const m = Math.floor(Number(monto));
-    if (!m || m < SUB.minimo || m > (s.cartera[nombre] || 0)) return null;
+    if (!sbVersionValida(s) || !sbPuedePujar(s, nombre)) return null;
+    const m = sbMontoValido(s, nombre, monto);
+    if (!m) return null;
     const st = sbClonar(s);
-    st.pujas = { ...(st.pujas || {}), [nombre]: m };
+    st.borradores = { ...st.borradores, [nombre]: m };
     return st;
+  });
+}
+
+/* Envía la puja: queda cerrada y ya no se puede cambiar. */
+function sbEnviarPuja(store, nombre, monto) {
+  return sbTx(store, (s) => {
+    if (!sbVersionValida(s) || !sbPuedePujar(s, nombre)) return null;
+    const m = sbMontoValido(s, nombre, monto);
+    if (!m) return null;
+    const st = sbClonar(s);
+    st.seqPujas = (st.seqPujas || 0) + 1;
+    st.pujas = { ...st.pujas, [nombre]: { monto: m, orden: st.seqPujas } };
+    delete st.borradores[nombre];
+    if (!sbHabilitados(st).every(n => sbYaDecidio(st, n))) return st;
+    return sbResolverPuja(st, Date.now());
+  });
+}
+
+/* No puja: también cierra la decisión de la ronda. */
+function sbNoPuja(store, nombre) {
+  return sbTx(store, (s) => {
+    if (!sbVersionValida(s) || !sbPuedePujar(s, nombre)) return null;
+    const st = sbClonar(s);
+    st.noPuja = { ...st.noPuja, [nombre]: st.ronda };
+    delete st.borradores[nombre];
+    if (!sbHabilitados(st).every(n => sbYaDecidio(st, n))) return st;
+    return sbResolverPuja(st, Date.now());
   });
 }
 
@@ -166,76 +264,129 @@ function sbGanar(s, nombre, monto) {
   st.fase = "revelada";
   st.pujasAbiertas = false;
   st.ganador = { nombre, monto };
-  st.empate = null;
+  st.catafixia = null;
+  st.desierta = null;
+  st.pausaCatafixiaHasta = null;
+  st.accionesHasta = null;
+  st.esperaHasta = null;
+  st.esperandoListo = [];
+  st.listos = [];
+  st.borradores = {};
   return st;
 }
 
+/* Cierra la puja con lo enviado: gana la puja más alta y, en empate, la que llegó primero. */
+function sbResolverPuja(s, ahora) {
+  const st = sbClonar(s);
+  st.pujasAbiertas = false;
+
+  const validas = Object.entries(st.pujas || {})
+    .map(([nombre, p]) => ({
+      nombre,
+      monto: Math.floor(Number(p && p.monto)),
+      orden: Number(p && p.orden) || 0
+    }))
+    .filter(x =>
+      x.monto >= SUB.minimo &&
+      x.monto <= (st.cartera[x.nombre] || 0) &&
+      !sbBloqueadoPereza(st, x.nombre)
+    );
+
+  if (!validas.length) {
+    /* Ronda desierta: el lote vuelve al final de la cola y no se cobra a nadie. */
+    const loteId = st.loteActual;
+    if (loteId && st.lotes[loteId]) {
+      st.lotes = {
+        ...st.lotes,
+        [loteId]: { ...st.lotes[loteId], tipo: "subasta", dueno: null, abierto: false, ganado: 0 }
+      };
+      st.orden = (st.orden || []).concat(loteId);
+    }
+    st.desierta = loteId || null;
+    st.loteActual = null;
+    st.ganador = null;
+    st.catafixia = null;
+    st.pausaCatafixiaHasta = null;
+    st.esperandoListo = [];
+    st.listos = [];
+    return sbEntrarCartas(st, ahora);
+  }
+
+  validas.sort((a, b) => (b.monto - a.monto) || (a.orden - b.orden));
+  return sbGanar(st, validas[0].nombre, validas[0].monto);
+}
+
+/* Emergencia: cierra la puja sin esperar a que envíen todos los habilitados. */
 function sbCerrar(store) {
   return sbTx(store, (s) => {
-    if (s.fase !== "puja" || !s.pujasAbiertas) return null;
-
-    const entradas = Object.entries(s.pujas || {})
-      .map(([n, m]) => [n, Math.floor(Number(m))])
-      .filter(([n, m]) => m >= SUB.minimo && m <= (s.cartera[n] || 0) && sbPuedePujar(s, n));
-
-    if (!entradas.length) {
-      const sin = sbNombres(s).filter(n => sbRegalos(s, n).length === 0);
-      const pool = sin.length ? sin : sbNombres(s);
-      const elegido = pool.slice().sort((a, b) =>
-        ((s.cartera[a] || 0) - (s.cartera[b] || 0)) || a.localeCompare(b, "es")
-      )[0];
-      const precio = Math.min(SUB.tasa, s.cartera[elegido] || 0);
-      return sbGanar(s, elegido, precio);
-    }
-
-    const max = Math.max(...entradas.map(e => e[1]));
-    const top = entradas.filter(e => e[1] === max).map(e => e[0]);
-    if (top.length > 1) {
-      const st = sbClonar(s);
-      st.fase = "empate";
-      st.empate = top;
-      st.pujasAbiertas = false;
-      return st;
-    }
-    return sbGanar(s, top[0], max);
+    if (!sbVersionValida(s) || s.fase !== "puja" || !s.pujasAbiertas) return null;
+    return sbResolverPuja(s, Date.now());
   });
 }
 
-function sbResolver(store, nombre) {
-  return sbTx(store, (s) => {
-    if (s.fase !== "empate" || !(s.empate || []).includes(nombre)) return null;
-    const monto = Math.floor(Number((s.pujas || {})[nombre] || 0));
-    return sbGanar(s, nombre, monto);
-  });
-}
-
-/* ---------- catafixia ---------- */
+/* ---------- catafixia y apertura ---------- */
 
 function sbCatafixia(store, nombre, cajaId) {
   return sbTx(store, (s) => {
+    if (!sbVersionValida(s)) return null;
     if (!s.ganador || s.ganador.nombre !== nombre || s.fase !== "revelada") return null;
     const lote = s.lotes[s.loteActual];
     if (!lote) return null;
     const st = sbClonar(s);
+    const ahora = Date.now();
+    st.esperandoListo = [];
+    st.listos = [];
 
     if (cajaId) {
       const caja = st.lotes[cajaId];
       if (!caja || caja.tipo !== "catafixia" || caja.dueno) return null;
       st.lotes = {
         ...st.lotes,
-        [st.loteActual]: { ...lote, dueno: null, tipo: "catafixia", abierto: false, ganado: 0, pista: sbFrase(), contenido: sbFrase() },
+        [st.loteActual]: {
+          ...lote, dueno: null, tipo: "catafixia", abierto: false, ganado: 0,
+          pista: sbFrase(), contenido: sbFrase()
+        },
         [cajaId]: { ...caja, dueno: nombre, abierto: true, ganado: st.ronda }
       };
       st.fase = "abierta";
       st.loteActual = cajaId;
       st.catafixia = { eleccion: "cambio", caja: cajaId };
+      st.pausaCatafixiaHasta = ahora + SUB.pausaCatafixiaMs;
+      st.accionesHasta = null;
+      st.esperaHasta = null;
       return st;
     }
 
     st.fase = "abierta";
     st.lotes = { ...st.lotes, [st.loteActual]: { ...lote, abierto: true } };
     st.catafixia = { eleccion: "queda" };
+    st.pausaCatafixiaHasta = null;
+    st.accionesHasta = null;
+    st.esperaHasta = null;
     return st;
+  });
+}
+
+/* El ganador pulsa «Listo para continuar»: empieza el momento de las cartas. */
+function sbContinuar(store, nombre) {
+  return sbTx(store, (s) => {
+    if (!sbVersionValida(s) || s.fase !== "abierta") return null;
+    if (!s.ganador || s.ganador.nombre !== nombre) return null;
+    const ahora = Date.now();
+    if (s.pausaCatafixiaHasta && s.pausaCatafixiaHasta > ahora) return null;
+    const st = sbClonar(s);
+    st.pausaCatafixiaHasta = 0;
+    return sbEntrarCartas(st, ahora);
+  });
+}
+
+/* Emergencia en «abierta»: da por listo al ganador aunque la pausa siga o no haya pulsado. */
+function sbDarPorListo(store) {
+  return sbTx(store, (s) => {
+    if (!sbVersionValida(s) || s.fase !== "abierta") return null;
+    const st = sbClonar(s);
+    st.pausaCatafixiaHasta = 0;
+    return sbEntrarCartas(st, Date.now());
   });
 }
 
@@ -288,12 +439,10 @@ function sbAplicar(s, cartaId, objetivo) {
   if ((s.ronda || 0) < (c.ronda || 1)) return null;
 
   const ev = { clave: c.clave, dueno: c.dueno, objetivo: null, detalle: "" };
-  const claves = Object.keys(s.lotes || {});
-  const regalos = Object.values(s.lotes || {}).filter(l => l.dueno);
 
   if (c.clave === "gula") {
     const lote = s.lotes[objetivo];
-    if (!lote || !lote.dueno) return null;
+    if (!lote || !lote.dueno || lote.dueno === c.dueno) return null;
     const antes = lote.dueno;
     s.lotes[objetivo] = { ...lote, dueno: c.dueno, ganado: s.ronda };
     ev.objetivo = antes;
@@ -309,7 +458,7 @@ function sbAplicar(s, cartaId, objetivo) {
       ev.detalle = `${mio.nombre} por ${suyo.nombre}`;
     } else {
       const lote = s.lotes[objetivo];
-      if (!lote || !lote.dueno) return null;
+      if (!lote || !lote.dueno || lote.dueno === c.dueno) return null;
       const antes = lote.dueno;
       s.lotes[objetivo] = { ...lote, dueno: c.dueno, ganado: s.ronda };
       ev.objetivo = antes;
@@ -327,7 +476,7 @@ function sbAplicar(s, cartaId, objetivo) {
     ev.detalle = monto + " SC";
   } else if (c.clave === "ira") {
     const lote = s.lotes[objetivo];
-    if (!lote || !lote.dueno) return null;
+    if (!lote || !lote.dueno || lote.dueno === c.dueno) return null;
     const antes = lote.dueno;
     s.lotes[objetivo] = { ...lote, dueno: null, tipo: "subasta", abierto: true };
     s.orden.push(objetivo);
@@ -336,9 +485,10 @@ function sbAplicar(s, cartaId, objetivo) {
   } else if (c.clave === "lujuria") {
     if (!Array.isArray(objetivo) || objetivo.length !== 2) return null;
     const a = objetivo[0], b = objetivo[1];
+    if (!a || !b || a === b) return null;
     const la = sbRegalos(s, a)[0];
     const lb = sbRegalos(s, b)[0];
-    if (!la || !lb || a === b) return null;
+    if (!la || !lb) return null;
     s.lotes[la.id] = { ...la, dueno: b };
     s.lotes[lb.id] = { ...lb, dueno: a };
     ev.objetivo = `${a} y ${b}`;
@@ -363,6 +513,7 @@ function sbAplicar(s, cartaId, objetivo) {
     if (!loteId || !(s.orden || []).includes(loteId)) return null;
     s.orden = s.orden.filter(x => x !== loteId);
     s.lotes[loteId] = { ...s.lotes[loteId], dueno: c.dueno, abierto: true, ganado: s.ronda };
+    sbAsegurarCola(s);
     ev.objetivo = c.dueno;
     ev.detalle = s.lotes[loteId].nombre;
   } else {
@@ -377,9 +528,10 @@ function sbAplicar(s, cartaId, objetivo) {
 function sbObjetivoAuto(s, c) {
   const alAzar = (lista) => lista[Math.floor(Math.random() * lista.length)];
   const regalos = Object.values(s.lotes || {}).filter(l => l.dueno);
+  const ajenos = regalos.filter(l => l.dueno !== c.dueno);
 
   if (c.clave === "gula" || c.clave === "ira") {
-    return regalos.length ? alAzar(regalos).id : null;
+    return ajenos.length ? alAzar(ajenos).id : null;
   }
   if (c.clave === "envidia") {
     if (sbRegalos(s, c.dueno).length) {
@@ -405,123 +557,299 @@ function sbObjetivoAuto(s, c) {
   return null;
 }
 
-/* ---------- avance ---------- */
+/* Ejecuta una carta y la apunta en la lista de la tele. Si no se puede aplicar
+   y la ejecución es forzada (automática, vencida o de emergencia), la marca usada «Sin efecto». */
+function sbEjecutarCartaInterna(s, cartaId, objetivo, forzarSinEfecto) {
+  const c = s.cartas[cartaId];
+  if (!c || c.usada) return null;
+  if ((s.ronda || 0) < (c.ronda || 1)) return null;
 
-function sbIniciarRonda(store) {
+  const obj = (objetivo === undefined || objetivo === null) ? sbObjetivoAuto(s, c) : objetivo;
+  let ev = sbAplicar(s, cartaId, obj);
+
+  if (!ev && forzarSinEfecto) {
+    ev = { clave: c.clave, dueno: c.dueno, objetivo: null, detalle: "Sin efecto", sinEfecto: true };
+    s.cartas[cartaId] = { ...s.cartas[cartaId], usada: true, usadaEn: s.ronda, sinEfecto: true };
+  }
+  if (!ev) return null;
+
+  s.eventos = (s.eventos || []).concat(ev);
+  return ev;
+}
+
+function sbCerrarCartasInterno(s, ahora) {
+  s.fase = "acciones";
+  s.accionesHasta = ahora + SUB.accionesMs;
+  s.esperaHasta = null;
+  s.pausaCatafixiaHasta = null;
+  return s;
+}
+
+/* Empieza el momento de las cartas: ejecuta castigos disponibles y vencidas, en orden. */
+function sbEntrarCartas(s, ahora) {
+  s.fase = "cartas";
+  s.pujasAbiertas = false;
+  s.pausaCatafixiaHasta = null;
+  s.accionesHasta = null;
+  s.esperaHasta = null;
+
+  const ronda = s.ronda || 0;
+  const ids = Object.values(s.cartas || {})
+    .filter(c => {
+      if (c.usada) return false;
+      const dato = SUB.cartas[c.clave];
+      const r = c.ronda || 1;
+      const lim = c.limite || r;
+      return lim < ronda || (dato && dato.tipo === "castigo" && r <= ronda);
+    })
+    .sort((a, b) =>
+      ((a.ronda || 1) - (b.ronda || 1)) ||
+      ((a.limite || 0) - (b.limite || 0)) ||
+      (sbSeqCarta(a.id) - sbSeqCarta(b.id))
+    )
+    .map(c => c.id);
+
+  ids.forEach(id => sbEjecutarCartaInterna(s, id, null, true));
+
+  s.esperandoListo = sbNombres(s).filter(n => sbCartasUsables(s, n).length > 0);
+  s.listos = [];
+  if (!s.esperandoListo.length) return sbCerrarCartasInterno(s, ahora);
+  return s;
+}
+
+/* Un integrante con cartas disponibles pulsa «Ya estoy listo»; no hay tiempo de gracia. */
+function sbYaListo(store, nombre) {
   return sbTx(store, (s) => {
-    if (s.fase !== "lobby" && s.fase !== "cartas") return null;
-    const orden = (s.orden || []).slice();
-    if (!orden.length) return null;
-    const lote = orden.shift();
+    if (!sbVersionValida(s) || s.fase !== "cartas") return null;
+    if (!(s.esperandoListo || []).includes(nombre)) return null;
+    if ((s.listos || []).includes(nombre)) return null;
     const st = sbClonar(s);
-    st.lotes = {
-      ...st.lotes,
-      [lote]: { ...st.lotes[lote], pista: sbFrase(), contenido: sbFrase() }
-    };
-    st.fase = "puja";
-    st.ronda = (st.ronda || 0) + 1;
-    st.loteActual = lote;
-    st.orden = orden;
-    st.pujas = {};
-    st.pujasAbiertas = true;
-    st.ganador = null;
-    st.empate = null;
-    st.catafixia = null;
-    st.golpeManual = false;
-    st.ultimo = null;
+    st.listos = (st.listos || []).concat(nombre);
+    if ((st.esperandoListo || []).every(n => st.listos.includes(n))) {
+      return sbCerrarCartasInterno(st, Date.now());
+    }
     return st;
   });
 }
 
-function sbPasar(store) {
+/* Emergencia: cierra el momento de las cartas dando por listos a todos. */
+function sbCerrarCartas(store) {
   return sbTx(store, (s) => {
-    if (s.fase !== "abierta" && s.fase !== "cartas") return null;
+    if (!sbVersionValida(s) || s.fase !== "cartas") return null;
     const st = sbClonar(s);
-    const eventos = [];
-
-    const disparar = (id) => {
-      if (!st.cartas[id] || st.cartas[id].usada) return;
-      const objetivo = sbObjetivoAuto(st, st.cartas[id]);
-      const ev = sbAplicar(st, id, objetivo);
-      if (ev) eventos.push(ev);
-    };
-
-    const pendientes = Object.values(st.cartas)
-      .filter(c => !c.usada && (c.limite || 0) < st.ronda)
-      .map(c => c.id);
-    pendientes.forEach(disparar);
-
-    if (!(st.golpeManual || pendientes.length)) {
-      Object.values(st.cartas)
-        .filter(c => !c.usada && c.limite === st.ronda)
-        .map(c => c.id)
-        .forEach(disparar);
-    }
-
-    return {
-      ...st,
-      fase: "cartas",
-      golpeManual: false,
-      ultimo: eventos.length ? eventos : (s.ultimo || null)
-    };
+    st.listos = (st.esperandoListo || []).slice();
+    return sbCerrarCartasInterno(st, Date.now());
   });
 }
 
 function sbUsarCarta(store, cartaId, objetivo, yo) {
   return sbTx(store, (s) => {
-    if (!["abierta", "cartas"].includes(s.fase)) return null;
+    if (!sbVersionValida(s) || s.fase !== "cartas") return null;
+    if ((s.listos || []).includes(yo)) return null;
     const c = s.cartas[cartaId];
     if (!c || c.usada || c.dueno !== yo) return null;
+    const dato = SUB.cartas[c.clave];
+    if (!dato || dato.tipo !== "poder") return null;
     if (!sbDisponible(s, c)) return null;
+    if ((c.limite || c.ronda || 1) < (s.ronda || 0)) return null;
     const st = sbClonar(s);
-    const ev = sbAplicar(st, cartaId, objetivo);
-    if (!ev) return null;
-    return { ...st, golpeManual: true, ultimo: [ev], fase: "cartas" };
+    const ev = sbEjecutarCartaInterna(st, cartaId, objetivo, false);
+    return ev ? st : null;
   });
 }
 
+/* Emergencia: ejecuta una carta desde la consola o el mando. */
 function sbEjecutarCarta(store, cartaId, objetivo) {
   return sbTx(store, (s) => {
-    if (!["abierta", "cartas"].includes(s.fase)) return null;
+    if (!sbVersionValida(s) || !["abierta", "cartas"].includes(s.fase)) return null;
     const c = s.cartas[cartaId];
     if (!c || c.usada) return null;
+    if ((s.ronda || 0) < (c.ronda || 1)) return null;
     const st = sbClonar(s);
-    const obj = objetivo || sbObjetivoAuto(st, st.cartas[cartaId]);
-    const ev = sbAplicar(st, cartaId, obj);
-    if (!ev) return null;
-    return { ...st, golpeManual: true, ultimo: [ev], fase: "cartas" };
+    const ev = sbEjecutarCartaInterna(st, cartaId, objetivo, true);
+    return ev ? st : null;
   });
 }
 
+/* Carta enviada por el organizador: se puede usar en el siguiente momento de cartas
+   (misma ronda si todavía no llega; siguiente si ya pasó). Los castigos enviados
+   con el momento abierto se cumplen solos en el acto. */
 function sbEnviarCarta(store, dueno, clave) {
   return sbTx(store, (s) => {
+    if (!sbVersionValida(s) || !s.fase || s.fase === "final") return null;
     const dato = SUB.cartas[clave];
-    if (!dato || !s.cartera[dueno]) return null;
+    if (!dato || clave === "vale" || s.cartera[dueno] === undefined) return null;
+
+    const f = s.fase;
+    const actual = s.ronda || 0;
+    const momentoAbierto = f === "cartas";
+    const inmediata = momentoAbierto && dato.tipo === "castigo";
+    let ronda;
+    if (inmediata || f === "lobby") ronda = 1;
+    else if (f === "puja" || f === "revelada" || f === "abierta") ronda = Math.max(1, actual);
+    else ronda = Math.max(1, actual + 1);
+    if (inmediata) ronda = Math.max(1, actual);
+
     const st = sbClonar(s);
-    sbNuevaCarta(st, dueno, clave, dato.tipo, "host");
+    const id = sbNuevaCarta(st, dueno, clave, dato.tipo, "host", ronda);
+    if (inmediata) sbEjecutarCartaInterna(st, id, null, true);
     return st;
   });
 }
 
+/* ---------- avance, esperas y terminación ---------- */
+
+/* Toma el primer lote de la cola y abre una puja nueva. */
+function sbAbrirPuja(s, ahora) {
+  const orden = (s.orden || []).slice();
+  if (!orden.length) orden.push(sbNuevoLote(s));
+  const loteId = orden.shift();
+  const lote = s.lotes[loteId];
+
+  s.orden = orden;
+  s.lotes = {
+    ...s.lotes,
+    [loteId]: {
+      ...lote, tipo: "subasta", dueno: null, abierto: false, ganado: 0,
+      pista: sbFrase(), contenido: sbFrase()
+    }
+  };
+  s.fase = "puja";
+  s.ronda = (s.ronda || 0) + 1;
+  s.loteActual = loteId;
+  s.pujas = {};
+  s.borradores = {};
+  s.noPuja = {};
+  s.pujasAbiertas = true;
+  s.ganador = null;
+  s.catafixia = null;
+  s.desierta = null;
+  s.pausaCatafixiaHasta = null;
+  s.accionesHasta = null;
+  s.esperaHasta = null;
+  s.esperandoListo = [];
+  s.listos = [];
+  s.eventos = [];
+
+  sbAsegurarCola(s);
+  if (!sbHabilitados(s).length) return sbResolverPuja(s, ahora);
+  return s;
+}
+
+/* «Comenzar la primera puja»: las siguientes se abren solas desde la espera. */
+function sbIniciarRonda(store) {
+  return sbTx(store, (s) => {
+    if (!sbVersionValida(s) || s.fase !== "lobby") return null;
+    return sbAbrirPuja(sbClonar(s), Date.now());
+  });
+}
+
+function sbTocaAuto(s, ahora = Date.now()) {
+  if (!sbVersionValida(s)) return false;
+  if (s.fase === "acciones") return !!s.accionesHasta && ahora >= s.accionesHasta;
+  if (s.fase === "espera") return !!s.esperaHasta && ahora >= s.esperaHasta;
+  return false;
+}
+
+/* Cualquier pantalla abierta dispara una sola vez la transición vencida. */
+function sbAuto(store) {
+  return sbTx(store, (s) => {
+    if (!sbVersionValida(s)) return null;
+    const ahora = Date.now();
+    if (s.fase === "acciones") {
+      if (!s.accionesHasta || ahora < s.accionesHasta) return null;
+      const st = sbClonar(s);
+      st.accionesHasta = null;
+      if (st.terminarPendiente) return sbRepartoFinal(st, ahora);
+      st.fase = "espera";
+      st.esperaHasta = ahora + SUB.esperaMs;
+      return st;
+    }
+    if (s.fase === "espera") {
+      if (!s.esperaHasta || ahora < s.esperaHasta) return null;
+      const st = sbClonar(s);
+      st.esperaHasta = null;
+      if (st.terminarPendiente) return sbRepartoFinal(st, ahora);
+      return sbAbrirPuja(st, ahora);
+    }
+    return null;
+  });
+}
+
+function sbAutoSiToca(store, s, ahora = Date.now()) {
+  if (!sbTocaAuto(s, ahora)) return Promise.resolve(null);
+  return sbAuto(store);
+}
+
+/* Emergencia: salta lo que falte de la pausa de catafixia, las acciones o la espera. */
+function sbSaltarEspera(store) {
+  return sbTx(store, (s) => {
+    if (!sbVersionValida(s)) return null;
+    const ahora = Date.now();
+    const st = sbClonar(s);
+
+    if (s.fase === "abierta" && s.pausaCatafixiaHasta && s.pausaCatafixiaHasta > ahora) {
+      st.pausaCatafixiaHasta = 0;
+      return st;
+    }
+    if (s.fase === "acciones" && s.accionesHasta) {
+      st.accionesHasta = null;
+      if (s.terminarPendiente) return sbRepartoFinal(st, ahora);
+      st.fase = "espera";
+      st.esperaHasta = ahora + SUB.esperaMs;
+      return st;
+    }
+    if (s.fase === "espera" && s.esperaHasta) {
+      st.esperaHasta = null;
+      if (s.terminarPendiente) return sbRepartoFinal(st, ahora);
+      return sbAbrirPuja(st, ahora);
+    }
+    return null;
+  });
+}
+
+/* Reparto final: las cajas sin dueño al azar, una por invitado; los lotes sin dueño se quedan. */
+function sbRepartoFinal(s, ahora) {
+  const st = sbClonar(s);
+  const lotes = { ...st.lotes };
+  const cajas = Object.values(lotes)
+    .filter(l => l.tipo === "catafixia" && !l.dueno)
+    .map(l => l.id);
+  const orden = sbNombres(st);
+  for (let i = orden.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [orden[i], orden[j]] = [orden[j], orden[i]];
+  }
+  cajas.forEach((id, i) => {
+    if (!orden.length) return;
+    const nombre = orden[i % orden.length];
+    lotes[id] = { ...lotes[id], dueno: nombre, abierto: true, ganado: st.ronda };
+  });
+  st.fase = "final";
+  st.lotes = lotes;
+  st.sobrantes = cajas;
+  st.pujasAbiertas = false;
+  st.pausaCatafixiaHasta = null;
+  st.accionesHasta = null;
+  st.esperaHasta = null;
+  st.terminarPendiente = false;
+  st.esperandoListo = [];
+  st.listos = [];
+  return st;
+}
+
+/* «Terminar subasta»: en una ronda deja terminarla completa; en la espera de 2 minutos termina al momento. */
 function sbTerminar(store) {
   return sbTx(store, (s) => {
+    if (!sbVersionValida(s) || !s.fase || s.fase === "lobby" || s.fase === "final") return null;
+    const ahora = Date.now();
     const st = sbClonar(s);
-    const lotes = { ...st.lotes };
-    const cajas = Object.values(lotes)
-      .filter(l => l.tipo === "catafixia" && !l.dueno)
-      .map(l => l.id);
-    const orden = sbNombres(st).slice();
-    for (let i = orden.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [orden[i], orden[j]] = [orden[j], orden[i]];
+    if (s.fase === "espera") {
+      st.esperaHasta = null;
+      return sbRepartoFinal(st, ahora);
     }
-    cajas.forEach((id, i) => {
-      const n = orden[i % orden.length];
-      lotes[id] = { ...lotes[id], dueno: n, abierto: true, ganado: st.ronda };
-    });
-    st.fase = "final";
-    st.lotes = lotes;
-    st.sobrantes = cajas;
+    if (s.terminarPendiente) return null;
+    st.terminarPendiente = true;
     return st;
   });
 }

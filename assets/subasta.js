@@ -17,6 +17,12 @@ const esTV = new URLSearchParams(location.search).get("tv") === "1";
 if (esTV) document.body.classList.add("modo-tv");
 const app = () => document.getElementById("app");
 
+const FASES = {
+  lobby: "En espera", puja: "Pujando", revelada: "Ganador",
+  abierta: "Regalo abierto", cartas: "Cartas", acciones: "Acciones en vivo",
+  espera: "Entre rondas", final: "Fin"
+};
+
 function urlBase() {
   const limpio = location.href.split(/[?#]/)[0];
   return limpio.replace(/[^/]*$/, "");
@@ -46,13 +52,24 @@ async function iniciar() {
 
   app().addEventListener("focusout", () => setTimeout(pintar, 0));
   setTimeout(pintar, 1800);
+  setInterval(() => {
+    if (!store) return;
+    if (S) sbAutoSiToca(store, S).catch(() => {});
+    pintar();
+  }, 500);
 }
 
-function pintar() {
+function pintar(forzar) {
   if (!store) return;
-  if (!esTV && document.activeElement &&
+  if (!forzar && !esTV && document.activeElement &&
       /SELECT|INPUT|TEXTAREA/.test(document.activeElement.tagName) &&
       app().contains(document.activeElement)) return;
+
+  if (cartaSel && (!S || !S.cartas || !S.cartas[cartaSel] || S.cartas[cartaSel].usada)) {
+    cartaSel = null;
+    objSel = null;
+    obj2Sel = null;
+  }
 
   if (esTV) document.body.classList.toggle("sub-espera", !S || !S.fase || !sbVigente(S, E));
 
@@ -62,6 +79,10 @@ function pintar() {
     app().innerHTML = html;
     ultimoHtml = html;
     enlazar();
+    if (esTV) {
+      const lista = app().querySelector(".sub-lista");
+      if (lista) lista.scrollTop = lista.scrollHeight;
+    }
   }
 }
 
@@ -75,6 +96,7 @@ function consola() {
     <div class="grid">
       ${panelEstado()}
       ${panelControl()}
+      ${panelEmergencia()}
       ${panelCartera()}
       ${panelCartas()}
       ${panelLotes()}
@@ -86,25 +108,22 @@ function consola() {
 function panelEsperaSubasta() {
   const listo = E && Array.isArray(E.gente) && E.gente.length;
   const final = E && E.fase === "final";
-  const rondas = (E && E.rondasSubasta) || 1;
   return `
     <section class="panel wide">
       <h2>La subasta se arma sola <span>Paso 1</span></h2>
       <p class="lead">${final
-        ? "Estamos convirtiendo los puntos en SnowCoins y repartiendo los lotes y las cajas."
+        ? "Estamos convirtiendo los puntos en SnowCoins y repartiendo las carteras, las cajas y las cartas."
         : "Cuando termines la partida, aquí aparecen las carteras, los lotes y las cajas."}</p>
       ${listo
-        ? `<p class="micro">${E.gente.length} invitados · ${rondas} ${rondas === 1 ? "ronda" : "rondas"} de subasta.</p>`
+        ? `<p class="micro">${E.gente.length} invitados · una caja de catafixia por invitado · los lotes de subasta se fabrican solos.</p>`
         : `<div class="warnbox">Todavía no hay invitados en la partida.</div>`}
       ${panelAccesosMini()}
     </section>`;
 }
 
 function cabeceraS() {
-  const fase = {
-    lobby: "En espera", puja: "Pujando", empate: "Empate",
-    revelada: "Ganador", abierta: "Regalo abierto", cartas: "Cartas", final: "Fin"
-  }[S.fase] || S.fase;
+  const fase = FASES[S.fase] || S.fase;
+  const ultima = S.terminarPendiente && S.fase !== "final";
   return `
     <div class="admin-head">
       <div>
@@ -113,26 +132,64 @@ function cabeceraS() {
       </div>
       <div class="admin-clock">
         <b class="voto">${S.fase === "puja" ? "Pujas abiertas" : fase}</b>
+        ${ultima ? `<span>Última ronda</span>` : ""}
       </div>
     </div>`;
 }
 
+function nombreCarta(clave) {
+  return (SUB.cartas[clave] || {}).nombre || clave;
+}
+
+function detalleEvento(ev) {
+  return `${esc(ev.dueno || "")}${ev.objetivo ? ` → ${esc(ev.objetivo)}` : ""}${ev.detalle ? ` · ${esc(ev.detalle)}` : ""}`;
+}
+
+function eventosConsola() {
+  const eventos = S.eventos || [];
+  if (!eventos.length) return `<p class="micro">Todavía no se ejecutó ninguna carta en esta ronda.</p>`;
+  return `<ul class="eventos-consola">
+    ${eventos.map(ev => `<li class="${ev.sinEfecto ? "sin-efecto" : ""}"><b>${esc(nombreCarta(ev.clave))}</b> ${detalleEvento(ev)}</li>`).join("")}
+  </ul>`;
+}
+
 function panelEstado() {
   const lote = S.loteActual ? S.lotes[S.loteActual] : null;
-  const ganador = S.ganador;
+  const f = S.fase;
   let extra = "";
 
-  if (S.fase === "puja") {
-    const n = Object.keys(S.pujas || {}).length;
-    extra = `<p class="lead">Pujas recibidas: <b>${n}</b> de ${sbNombres(S).length}. Puja mínima ${SUB.minimo} SC.</p>`;
-  } else if (S.fase === "empate") {
-    extra = `<div class="warnbox">Empate: ${(S.empate || []).map(esc).join(" y ")}. Que lo resuelva un reto.</div>`;
-  } else if (S.fase === "revelada" && ganador) {
-    extra = `<p class="lead"><b>${esc(ganador.nombre)}</b> se llevó el lote por <b>${ganador.monto} SC</b>. Catafixia en su celular.</p>`;
-  } else if (S.fase === "abierta" && lote) {
+  if (f === "lobby") {
+    extra = `<p class="lead">Los invitados ya ven su cartera. Pulsa «Comenzar la primera puja» cuando estén listos.</p>`;
+  } else if (f === "puja") {
+    const total = sbHabilitados(S).length;
+    extra = `<p class="lead">Pujas enviadas: <b>${sbEnviados(S)}</b> de ${total} habilitados. Puja mínima ${SUB.minimo} SC.</p>
+      <p class="micro">La puja se cierra sola cuando envían todos los habilitados: quienes tienen al menos ${SUB.minimo} SC y no traen Pereza en la ronda.</p>`;
+  } else if (f === "revelada" && S.ganador) {
+    extra = `<p class="lead"><b>${esc(S.ganador.nombre)}</b> ganó el lote por <b>${S.ganador.monto} SC</b>. Ahora decide su catafixia en su celular: cambiarlo por una caja o quedarse con él.</p>`;
+  } else if (f === "abierta" && lote) {
     extra = `<p class="lead">Se abrió: <b>${esc(lote.contenido)}</b>.</p>`;
-  } else if (S.fase === "cartas") {
-    extra = `<p class="lead">Momento de las cartas. Un golpe por ronda.</p>`;
+    if (sbPausaCatafixiaActiva(S)) {
+      extra += `<p class="micro">Pausa de catafixia en curso: la cuenta atrás se ve en la tele. Cuando termine, el ganador podrá pulsar «Listo para continuar».</p>`;
+    } else {
+      extra += `<p class="micro">El ganador puede pulsar «Listo para continuar» cuando quiera; al hacerlo empieza el momento de las cartas.</p>`;
+    }
+  } else if (f === "cartas") {
+    const faltan = sbListosFaltan(S);
+    const total = (S.esperandoListo || []).length;
+    extra = `<p class="lead">Momento de las cartas: <b>${total - faltan.length}</b> de ${total} ya están listos.</p>`;
+    if (faltan.length) extra += `<p class="micro">Faltan por pulsar «Ya estoy listo»: ${faltan.map(esc).join(", ")}.</p>`;
+    extra += eventosConsola();
+  } else if (f === "acciones") {
+    extra = `<p class="lead">Acciones en vivo: la tele marca lo que toca hacer. Cuando se acaba el tiempo, la subasta sigue sola${S.terminarPendiente ? " y se reparte (última ronda)" : ""}.</p>`;
+    extra += eventosConsola();
+  } else if (f === "espera") {
+    extra = `<p class="lead">La siguiente puja está por comenzar. La tele muestra la cuenta atrás y la puja empieza sola.</p>`;
+  } else if (f === "final") {
+    extra = `<p class="lead">Subasta terminada. Las cajas sin dueño se repartieron al azar y el reparto final está en la tele.</p>`;
+  }
+
+  if (S.desierta && S.lotes[S.desierta] && ["cartas", "acciones", "espera"].includes(f)) {
+    extra = `<div class="warnbox">La puja quedó desierta: <b>${esc(S.lotes[S.desierta].nombre)}</b> volvió al final de la cola y nadie pagó.</div>${extra}`;
   }
 
   return `
@@ -145,33 +202,55 @@ function panelEstado() {
 
 function panelControl() {
   const f = S.fase;
+  const pendiente = S.terminarPendiente && f !== "final";
   let botones = "";
 
-  if (f === "lobby") botones = `<button class="btn gold" id="btnIniciar" type="button">Comenzar la primera puja</button>`;
-  if (f === "puja") botones = `<button class="btn gold" id="btnCerrar" type="button">Cerrar pujas</button>`;
-  if (f === "empate") {
-    botones = `
-      <div class="campo" style="max-width:240px">
-        <label for="empateQuien">Ganador del reto</label>
-        <select id="empateQuien">${(S.empate || []).map(n => `<option>${esc(n)}</option>`).join("")}</select>
-      </div>
-      <button class="btn gold" id="btnResolver" type="button">Resolver empate</button>`;
+  if (f === "lobby") {
+    botones = `<button class="btn gold" id="btnIniciar" type="button">Comenzar la primera puja</button>`;
+  } else if (f !== "final") {
+    botones = `<button class="btn danger" id="btnTerminar" type="button" ${pendiente ? "disabled" : ""}>${pendiente ? "Terminación pendiente · última ronda" : "Terminar subasta"}</button>`;
   }
-  if (f === "revelada") botones = `<button class="btn" id="btnQueda" type="button">Que se quede con su regalo</button>`;
-  if (f === "abierta") botones = `<button class="btn gold" id="btnPasar" type="button">Siguiente ronda · momento de cartas</button>`;
-  if (f === "cartas") {
-    const quedan = (S.orden || []).length;
-    botones = `${quedan ? `<button class="btn gold" id="btnIniciar" type="button">Comenzar puja</button>` : ""}
-      <button class="btn danger" id="btnTerminar" type="button">Terminar y repartir sobrantes</button>`;
+
+  let nota = "";
+  if (f === "lobby") {
+    nota = "En el proceso normal solo hace falta empezar la primera puja; las siguientes se abren solas.";
+  } else if (f === "final") {
+    nota = "Subasta terminada: el reparto final está en la tele.";
+  } else if (f === "espera") {
+    nota = pendiente
+      ? "Última ronda: la subasta termina al completar esta ronda."
+      : "«Terminar subasta» reparte al momento, sin esperar a la siguiente puja.";
+  } else {
+    nota = pendiente
+      ? "Última ronda: la ronda actual se juega completa (cartas y acciones en vivo) y después se reparte."
+      : "«Terminar subasta» deja que la ronda actual se juegue completa (cartas y acciones en vivo) y después reparte, sin la espera de 2 minutos.";
   }
-  if (f === "final") botones = `<p class="micro">Subasta terminada. Reparte los regalos.</p>`;
 
   return `<section class="panel wide">
-    <h2>Control <span>${esc(f)}</span></h2>
+    <h2>Control <span>${esc(FASES[f] || f)}</span></h2>
     <div class="controls" style="margin:0">${botones}</div>
-    <div class="controls" style="margin:10px 0 0">
-      <button class="btn line" id="preparar" type="button">Reiniciar subasta</button>
-    </div>
+    <p class="micro">${nota}</p>
+  </section>`;
+}
+
+function panelEmergencia() {
+  const f = S.fase;
+  const botones = [];
+
+  if (f === "puja") botones.push(`<button class="btn" id="btnCerrar" type="button">Cerrar puja</button>`);
+  if (f === "revelada") botones.push(`<button class="btn" id="btnQueda" type="button">Que se quede con su regalo</button>`);
+  if (f === "abierta") {
+    botones.push(`<button class="btn" id="btnDarPorListo" type="button">Dar por listo</button>`);
+    if (sbPausaCatafixiaActiva(S)) botones.push(`<button class="btn" id="btnSaltar" type="button">Saltar espera</button>`);
+  }
+  if (f === "cartas") botones.push(`<button class="btn" id="btnCerrarCartas" type="button">Cerrar el momento de las cartas</button>`);
+  if (f === "acciones" || f === "espera") botones.push(`<button class="btn" id="btnSaltar" type="button">Saltar espera</button>`);
+  botones.push(`<button class="btn line" id="preparar" type="button">Reiniciar subasta</button>`);
+
+  return `<section class="panel wide emergencia">
+    <h2>Controles de emergencia <span>Solo si algo se atasca</span></h2>
+    <p class="lead">En el proceso normal no hacen falta: las pujas, las esperas y el momento de las cartas avanzan solos. Úsalos solo si alguien se cuelga o algo no avanza.</p>
+    <div class="controls" style="margin:0">${botones.join("")}</div>
   </section>`;
 }
 
@@ -193,16 +272,81 @@ function panelCartera() {
 }
 
 function panelCartas() {
-  const cartas = Object.values(S.cartas || {}).sort((a, b) => (a.ronda - b.ronda));
-  const lista = cartas.map(c => {
-    const d = SUB.cartas[c.clave] || { nombre: c.clave };
+  const ronda = S.ronda || 0;
+  const f = S.fase;
+  const enFinal = f === "final";
+  const puedeEjecutar = ["abierta", "cartas"].includes(f);
+  const cartas = Object.values(S.cartas || {}).sort((a, b) =>
+    ((a.ronda || 1) - (b.ronda || 1)) || (sbSeqCarta(a.id) - sbSeqCarta(b.id))
+  );
+  const ejecutables = cartas.filter(c => !c.usada && (c.ronda || 1) <= ronda);
+  const sel = ejecutables.find(c => c.id === cartaSel) || null;
+
+  const filas = cartas.map(c => {
+    const d = SUB.cartas[c.clave] || { nombre: c.clave, tipo: "poder" };
+    let estado;
+    if (c.usada) estado = c.sinEfecto ? "usada · sin efecto" : "usada";
+    else if ((c.ronda || 1) > ronda) estado = `para la ronda ${c.ronda}`;
+    else estado = "disponible";
+    const accion = puedeEjecutar && ejecutables.includes(c)
+      ? `<button class="btn small" type="button" data-carta="${c.id}">Elegir</button>`
+      : "—";
     return `<tr>
       <td>${esc(c.dueno)}</td>
-      <td><b>${esc(d.nombre)}</b> <span class="pill ${d.tipo === "castigo" ? "person" : "vote"}">${d.tipo}</span></td>
-      <td>${c.usada ? "usada" : `ronda ${c.ronda}`}</td>
-      <td>${c.usada ? "—" : `<button class="btn small" data-carta="${c.id}">Ejecutar</button>`}</td>
+      <td><b>${esc(d.nombre)}</b> <span class="pill ${d.tipo === "castigo" ? "person" : "vote"}">${esc(d.tipo)}</span></td>
+      <td>${estado}</td>
+      <td>${accion}</td>
     </tr>`;
   }).join("");
+
+  const objetivos = sel ? sbObjetivos(S, sel) : [];
+  const ejecutar = !puedeEjecutar
+    ? `<p class="micro">«Ejecutar carta» solo está disponible en el regalo abierto y en el momento de las cartas.</p>`
+    : ejecutables.length
+      ? `<div class="controls" style="margin:0">
+          <div class="campo" style="max-width:260px">
+            <label for="cartaSel">Ejecutar una carta</label>
+            <select id="cartaSel">
+              <option value="">Elige…</option>
+              ${ejecutables.map(c => `<option value="${c.id}" ${sel && sel.id === c.id ? "selected" : ""}>${esc(c.dueno)} · ${esc(nombreCarta(c.clave))}</option>`).join("")}
+            </select>
+          </div>
+          <div class="campo" style="max-width:260px">
+            <label for="objSel">Objetivo</label>
+            <select id="objSel">
+              <option value="">Automático</option>
+              ${objetivos.map(o => `<option value="${esc(o.id)}" ${objSel === o.id ? "selected" : ""}>${esc(o.texto)}</option>`).join("")}
+            </select>
+          </div>
+          ${sel && sel.clave === "lujuria" ? `
+            <div class="campo" style="max-width:220px">
+              <label for="obj2Sel">Segundo</label>
+              <select id="obj2Sel">
+                <option value="">Automático</option>
+                ${objetivos.map(o => `<option value="${esc(o.id)}" ${obj2Sel === o.id ? "selected" : ""}>${esc(o.texto)}</option>`).join("")}
+              </select>
+            </div>` : ""}
+          <button class="btn" id="btnEjecutar" type="button">Ejecutar</button>
+        </div>
+        <p class="micro">Si no se puede aplicar con ese objetivo (o con el automático), la carta queda marcada «Sin efecto». Solo se pueden ejecutar cartas disponibles: la ronda en curso debe ser igual o mayor que la de la carta.</p>`
+      : `<p class="micro">No hay cartas disponibles para ejecutar en esta ronda.</p>`;
+
+  const enviar = enFinal
+    ? `<p class="micro">La subasta terminó: ya no se pueden enviar ni ejecutar cartas.</p>`
+    : `<div class="controls" style="margin:0">
+        <div class="campo" style="max-width:200px">
+          <label for="nuevoDueno">Enviar carta a</label>
+          <select id="nuevoDueno">${sbNombres(S).map(n => `<option>${esc(n)}</option>`).join("")}</select>
+        </div>
+        <div class="campo" style="max-width:220px">
+          <label for="nuevaClave">Carta</label>
+          <select id="nuevaClave">
+            ${Object.entries(SUB.cartas).filter(([k]) => k !== "vale").map(([k, v]) => `<option value="${k}">${esc(v.nombre)} (${esc(v.tipo)})</option>`).join("")}
+          </select>
+        </div>
+        <button class="btn" id="btnEnviar" type="button">Enviar carta</button>
+      </div>
+      <p class="micro">La carta queda secreta. Las de poder se usan en el siguiente momento de cartas; los castigos se cumplen solos en ese momento. Si el momento de cartas ya está abierto, los castigos enviados se ejecutan al enviarlos y las de poder quedan para la ronda siguiente.</p>`;
 
   return `
     <section class="panel wide">
@@ -210,67 +354,45 @@ function panelCartas() {
       <p class="lead">Solo tú las ves. La tele no dice nada hasta que se ejecutan.</p>
       <div class="tablewrap">
         <table class="tabla">
-          <thead><tr><th>Dueño</th><th>Carta</th><th>Vence</th><th></th></tr></thead>
-          <tbody>${lista || `<tr><td colspan="4">Sin cartas.</td></tr>`}</tbody>
+          <thead><tr><th>Dueño</th><th>Carta</th><th>Estado</th><th></th></tr></thead>
+          <tbody>${filas || `<tr><td colspan="4">Sin cartas.</td></tr>`}</tbody>
         </table>
       </div>
-      <div class="controls" style="margin-top:10px">
-        <div class="campo" style="max-width:240px">
-          <label for="cartaSel">Ejecutar una carta</label>
-          <select id="cartaSel">
-            <option value="">Elige…</option>
-            ${cartas.filter(c => !c.usada).map(c => `<option value="${c.id}" ${cartaSel === c.id ? "selected" : ""}>${esc(c.dueno)} · ${esc((SUB.cartas[c.clave] || {}).nombre || c.clave)}</option>`).join("")}
-          </select>
-        </div>
-        <div class="campo" style="max-width:260px">
-          <label for="objSel">Objetivo</label>
-          <select id="objSel">
-            <option value="">Automático</option>
-            ${(cartaSel ? sbObjetivos(S, S.cartas[cartaSel]) : []).map(o => `<option value="${esc(o.id)}" ${objSel === o.id ? "selected" : ""}>${esc(o.texto)}</option>`).join("")}
-          </select>
-        </div>
-        ${cartaSel && S.cartas[cartaSel] && S.cartas[cartaSel].clave === "lujuria" ? `
-          <div class="campo" style="max-width:220px">
-            <label for="obj2Sel">Segundo</label>
-            <select id="obj2Sel">
-              ${(cartaSel ? sbObjetivos(S, S.cartas[cartaSel]) : []).map(o => `<option value="${esc(o.id)}" ${obj2Sel === o.id ? "selected" : ""}>${esc(o.texto)}</option>`).join("")}
-            </select>
-          </div>` : ""}
-        <button class="btn" id="btnEjecutar" type="button">Ejecutar</button>
+      <div class="emergencia-bloque">
+        <h3>Ejecutar carta <span>Emergencia</span></h3>
+        ${ejecutar}
       </div>
-      <div class="controls" style="margin-top:6px">
-        <div class="campo" style="max-width:200px">
-          <label for="nuevoDueno">Asignar a</label>
-          <select id="nuevoDueno">${sbNombres(S).map(n => `<option>${esc(n)}</option>`).join("")}</select>
-        </div>
-        <div class="campo" style="max-width:220px">
-          <label for="nuevaClave">Carta</label>
-          <select id="nuevaClave">
-            ${Object.entries(SUB.cartas).filter(([k]) => k !== "vale").map(([k, v]) => `<option value="${k}">${esc(v.nombre)} (${v.tipo})</option>`).join("")}
-          </select>
-        </div>
-        <button class="btn" id="btnEnviar" type="button">Enviar carta</button>
+      <div class="bloque-cartas">
+        <h3>Enviar carta <span>Secreta</span></h3>
+        ${enviar}
       </div>
     </section>`;
 }
 
 function panelLotes() {
   const lotes = Object.values(S.lotes);
-  const deSubasta = lotes.filter(l => l.tipo === "subasta").length;
-  const deCatafixia = lotes.filter(l => l.tipo === "catafixia").length;
-  const filas = lotes.map(l => `
-    <tr>
-      <td>${esc(l.nombre)}</td>
-      <td>${l.tipo === "catafixia" ? "catafixia" : "subasta"}</td>
-      <td>${l.dueno ? esc(l.dueno) : "—"}</td>
-      <td>${l.abierto ? esc(l.contenido) : "cerrado"}</td>
-    </tr>`).join("");
+  const deSubasta = lotes.filter(l => l.tipo === "subasta");
+  const deCatafixia = lotes.filter(l => l.tipo === "catafixia");
+  const enCola = (S.orden || []).map(id => S.lotes[id]).filter(Boolean).map(l => l.nombre);
+  const filas = lotes.map(l => {
+    const enEspera = (S.orden || []).includes(l.id);
+    let contenido = l.abierto ? l.contenido : "cerrado";
+    if (!l.abierto && !l.dueno && enEspera) contenido = "en cola";
+    return `
+      <tr>
+        <td>${esc(l.nombre)}</td>
+        <td>${l.tipo === "catafixia" ? "catafixia" : "subasta"}</td>
+        <td>${l.dueno ? esc(l.dueno) : "—"}</td>
+        <td>${esc(contenido)}</td>
+      </tr>`;
+  }).join("");
 
   return `
     <section class="panel wide">
-      <h2>Los ${lotes.length} regalos <span>${deSubasta} de subasta · ${deCatafixia} de catafixia</span></h2>
+      <h2>Los ${lotes.length} regalos <span>${deSubasta.length} de subasta · ${deCatafixia.length} de catafixia</span></h2>
       <p class="lead">La app solo lleva el número de lote. El contenido real lo tienes tú, en tu lista; aquí solo se ve la frase de «podría ser».</p>
-      <div class="tablewrap">
+      <p class="micro">En cola para la próxima puja: <b>${esc(enCola.join(", ") || "—")}</b>.</p>
+      <div class="tablewrap" style="margin-top:8px">
         <table class="tabla">
           <thead><tr><th>Lote</th><th>Tipo</th><th>Dueño</th><th>Contenido</th></tr></thead>
           <tbody>${filas}</tbody>
@@ -308,7 +430,7 @@ function panelMandoSub() {
   return `
     <section class="panel">
       <h2>Mando de la subasta <span>Celular</span></h2>
-      <p class="lead">Controla las pujas, la catafixia y las cartas desde tu teléfono.</p>
+      <p class="lead">Lleva la subasta desde tu teléfono: empezar la primera puja, enviar cartas y terminar; los controles de emergencia quedan aparte.</p>
       <a class="btn gold" href="${url}" target="_blank" rel="noopener">Abrir mando</a>
       <div class="qrwrap" style="margin-top:10px">
         ${svg ? `<div class="qr" style="width:104px;height:104px">${svg}</div>` : ""}
@@ -326,55 +448,87 @@ function panelAccesosMini() {
 
 /* ============================ TELE ============================ */
 
+function listaEventosTV() {
+  const eventos = S.eventos || [];
+  if (!eventos.length) {
+    return `<p class="sub-vacio">Todavía no se ha ejecutado ninguna carta en esta ronda.</p>`;
+  }
+  return `<div class="sub-lista">
+    ${eventos.map(ev => `
+      <div class="sub-evento ${ev.sinEfecto ? "sin-efecto" : ""}">
+        <b>${esc(nombreCarta(ev.clave))}</b>
+        <span>${esc(ev.dueno || "")}${ev.objetivo ? ` → ${esc(ev.objetivo)}` : ""}</span>
+        ${ev.detalle ? `<em>${esc(ev.detalle)}</em>` : ""}
+      </div>`).join("")}
+  </div>`;
+}
+
 function vistaTV() {
   if (!S || !S.fase || !sbVigente(S, E)) {
     return `<div class="tv-marco">${cabeceraTV()}<div class="sub-tv"><div class="sub-izq"><div class="sub-kicker">Subasta</div><h1>La subasta está<br>por comenzar</h1><p class="sub-pie">Esperen la señal del organizador.</p></div></div></div>`;
   }
 
+  const f = S.fase;
   const lote = S.loteActual ? S.lotes[S.loteActual] : null;
   let centro = "";
 
-  if (S.fase === "lobby") {
+  if (f === "lobby") {
     const svg = qrSvg(urlCambio());
     centro = `
       <div class="sub-kicker">Subasta de la noche</div>
       <h1>Escanéenlo y empiecen</h1>
       ${svg ? `<div class="qr-grande" style="margin:16px 0">${svg}</div>` : ""}
       <p class="sub-pie">El organizador dará la señal.</p>`;
-  } else if (S.fase === "puja" && lote) {
+  } else if (f === "puja" && lote) {
+    const total = sbHabilitados(S).length;
     centro = `
       <div class="sub-kicker">Ronda ${S.ronda} · puja</div>
       <h1>${esc(lote.nombre)}</h1>
       <p class="sub-pie">${esc(lote.pista)}</p>
-      <div class="sub-cuenta"><b>${Object.keys(S.pujas || {}).length}</b><span>de ${sbNombres(S).length} ya pujaron</span></div>`;
-  } else if (S.fase === "empate") {
-    centro = `<div class="sub-kicker">Empate</div><h1>${(S.empate || []).map(esc).join(" · ")}</h1><p class="sub-pie">Se resuelve con un reto.</p>`;
-  } else if (S.fase === "revelada" && S.ganador) {
+      <div class="sub-cuenta"><b>${sbEnviados(S)}</b><span>de ${total} ya enviaron</span></div>`;
+  } else if (f === "revelada" && S.ganador) {
     centro = `
       <div class="sub-kicker">Ganador</div>
       <h1>${esc(S.ganador.nombre)}</h1>
       <p class="sub-pie">Se lo llevó por <b>${S.ganador.monto} SC</b>.</p>
       <p class="sub-nota">Catafixia en su celular…</p>`;
-  } else if (S.fase === "abierta" && lote) {
+  } else if (f === "abierta" && lote) {
+    const pausa = sbPausaCatafixiaRestante(S);
+    const cambio = S.catafixia && S.catafixia.eleccion === "cambio";
     centro = `
-      <div class="sub-kicker">Regalo abierto</div>
+      <div class="sub-kicker">${cambio ? "Regalo abierto · catafixia" : "Regalo abierto"}</div>
       <h1>${esc(lote.dueno || "")}</h1>
       <p class="sub-pie">Le tocó:</p>
-      <div class="sub-regalo">${esc(lote.contenido)}</div>`;
-  } else if (S.fase === "cartas") {
-    const eventos = S.ultimo || [];
+      <div class="sub-regalo">${esc(lote.contenido)}</div>
+      ${pausa > 0
+        ? `<div class="sub-reloj">${fmtReloj(pausa)}</div>
+           <p class="sub-nota">Pausa de catafixia. Cuando llegue a cero, ${esc(lote.dueno || "el ganador")} podrá pulsar «Listo para continuar».</p>`
+        : `<p class="sub-nota">Esperando a que ${esc(lote.dueno || "el ganador")} pulse «Listo para continuar»…</p>`}`;
+  } else if (f === "cartas") {
+    const total = (S.esperandoListo || []).length;
+    const listos = (S.listos || []).length;
     centro = `
-      <div class="sub-kicker">Momento de las cartas</div>
-      ${eventos.length
-        ? eventos.map(ev => `
-          <div class="sub-carta">
-            <b>${esc((SUB.cartas[ev.clave] || {}).nombre || ev.clave)}</b>
-            <span>${esc(ev.dueno)}${ev.objetivo ? ` → ${esc(ev.objetivo)}` : ""}</span>
-            ${ev.detalle ? `<em>${esc(ev.detalle)}</em>` : ""}
-          </div>`).join("")
-        : `<h1>Sin cartas esta ronda</h1>`}
-      <p class="sub-nota">El organizador decidirá el siguiente movimiento.</p>`;
-  } else if (S.fase === "final") {
+      <div class="sub-kicker">Ronda ${S.ronda} · momento de las cartas</div>
+      <h1>Momento de las cartas</h1>
+      ${listaEventosTV()}
+      ${total ? `<div class="sub-cuenta"><b>${listos}</b><span>de ${total} ya están listos</span></div>` : ""}
+      <p class="sub-nota">El momento termina cuando todos los que tienen cartas pulsan «Ya estoy listo».</p>`;
+  } else if (f === "acciones") {
+    const restante = Math.max(0, (S.accionesHasta || 0) - Date.now());
+    centro = `
+      <div class="sub-kicker">Ronda ${S.ronda} · acciones en vivo</div>
+      <h1>Acciones en vivo</h1>
+      <div class="sub-reloj">${fmtReloj(restante)}</div>
+      ${(S.eventos || []).length ? listaEventosTV() : ""}
+      <p class="sub-nota">${S.terminarPendiente ? "Última ronda: al terminar el tiempo se reparte la subasta." : "Cuando se acabe el tiempo, empieza la espera de la siguiente puja."}</p>`;
+  } else if (f === "espera") {
+    const restante = Math.max(0, (S.esperaHasta || 0) - Date.now());
+    centro = `
+      <div class="sub-kicker">Entre rondas</div>
+      <h1>La siguiente puja está por comenzar</h1>
+      <div class="sub-reloj">${fmtReloj(restante)}</div>
+      <p class="sub-nota">Preparen sus pujas.</p>`;
+  } else if (f === "final") {
     centro = `
       <div class="sub-kicker">Fin de la subasta</div>
       <h1>Así quedó el reparto</h1>`;
@@ -408,6 +562,7 @@ function vistaTV() {
 }
 
 function cabeceraTV() {
+  const ultima = S && S.fase && S.fase !== "final" && S.terminarPendiente;
   return `
     <div class="tv-top">
       <div class="marca">
@@ -417,7 +572,10 @@ function cabeceraTV() {
           <small>Nochebuena · subasta</small>
         </div>
       </div>
-      <div class="pill search">Subasta</div>
+      <div class="tv-pills">
+        ${ultima ? `<span class="sub-ultima">Última ronda</span>` : ""}
+        <div class="pill search">Subasta</div>
+      </div>
     </div>`;
 }
 
@@ -435,16 +593,26 @@ function qrSvg(texto) {
 
 /* ============================ ACCIONES ============================ */
 
+function reiniciarSeleccion() {
+  cartaSel = null;
+  objSel = null;
+  obj2Sel = null;
+}
+
 async function preparar() {
   if (!E || !E.gente || !E.gente.length) { aviso("Faltan invitados."); return; }
+  if (!datosListos.estado || !datosListos.gente || !datosListos.votos) {
+    aviso("Espera un momento: faltan datos por cargar.");
+    return;
+  }
   if (S && S.fase) {
     const texto = S.fase === "lobby"
-      ? "¿Reiniciar la subasta? Se vuelven a repartir los lotes y las cajas."
+      ? "¿Reiniciar la subasta? Se vuelven a repartir las carteras, las cajas y las cartas."
       : "Ya empezó la subasta. Se borrarán las pujas, las cartas y el reparto. ¿Reiniciarla desde cero?";
     if (!confirm(texto)) return;
   }
-  await sbTx(store, () => sbEstadoInicial(E, GENTE, VOTOS));
-  aviso("Subasta reiniciada.");
+  reiniciarSeleccion();
+  await conAccion(() => sbTx(store, () => sbEstadoInicial(E, GENTE, VOTOS)), "Subasta reiniciada.");
 }
 
 function mirarSubasta() {
@@ -458,21 +626,27 @@ async function conAccion(fn, ok) {
   if (ok) aviso(ok);
 }
 
+function confirmarTerminar() {
+  if (!S || S.terminarPendiente || S.fase === "lobby" || S.fase === "final") return;
+  const texto = S.fase === "espera"
+    ? "¿Terminar la subasta ahora? Se repartirán al momento las cajas que quedan."
+    : "¿Terminar la subasta al completar esta ronda? La ronda actual se juega completa (con cartas y los 5 minutos de acciones en vivo) y después se reparte.";
+  if (!confirm(texto)) return;
+  const ok = S.fase === "espera"
+    ? "Subasta terminada: reparto hecho."
+    : "Última ronda marcada: la subasta termina al completar esta ronda.";
+  conAccion(() => sbTerminar(store), ok);
+}
+
 function enlazar() {
   const prepararBtn = document.getElementById("preparar");
   if (prepararBtn) prepararBtn.addEventListener("click", preparar);
 
   const iniciarBtn = document.getElementById("btnIniciar");
-  if (iniciarBtn) iniciarBtn.addEventListener("click", () => conAccion(() => sbIniciarRonda(store), "Ronda abierta."));
+  if (iniciarBtn) iniciarBtn.addEventListener("click", () => conAccion(() => sbIniciarRonda(store), "Primera puja abierta."));
 
   const cerrar = document.getElementById("btnCerrar");
-  if (cerrar) cerrar.addEventListener("click", () => conAccion(() => sbCerrar(store), "Pujas cerradas."));
-
-  const resolver = document.getElementById("btnResolver");
-  if (resolver) resolver.addEventListener("click", () => {
-    const quien = (document.getElementById("empateQuien") || {}).value;
-    conAccion(() => sbResolver(store, quien), "Empate resuelto.");
-  });
+  if (cerrar) cerrar.addEventListener("click", () => conAccion(() => sbCerrar(store), "Puja cerrada con lo enviado."));
 
   const queda = document.getElementById("btnQueda");
   if (queda) queda.addEventListener("click", () => {
@@ -480,30 +654,31 @@ function enlazar() {
     conAccion(() => sbCatafixia(store, S.ganador.nombre, null), "Se queda con su regalo.");
   });
 
-  const pasar = document.getElementById("btnPasar");
-  if (pasar) pasar.addEventListener("click", () => conAccion(() => sbPasar(store), "Momento de las cartas."));
+  const darPorListo = document.getElementById("btnDarPorListo");
+  if (darPorListo) darPorListo.addEventListener("click", () => conAccion(() => sbDarPorListo(store), "Listo: empieza el momento de las cartas."));
+
+  const cerrarCartas = document.getElementById("btnCerrarCartas");
+  if (cerrarCartas) cerrarCartas.addEventListener("click", () => conAccion(() => sbCerrarCartas(store), "Momento de las cartas cerrado."));
+
+  const saltar = document.getElementById("btnSaltar");
+  if (saltar) saltar.addEventListener("click", () => conAccion(() => sbSaltarEspera(store), "Espera saltada."));
 
   const terminar = document.getElementById("btnTerminar");
-  if (terminar) terminar.addEventListener("click", () => {
-    if (!confirm("¿Terminar la subasta y repartir los sobrantes?")) return;
-    conAccion(() => sbTerminar(store), "Sobrantes repartidos.");
-  });
+  if (terminar) terminar.addEventListener("click", confirmarTerminar);
 
   const cartaSelEl = document.getElementById("cartaSel");
   if (cartaSelEl) cartaSelEl.addEventListener("change", () => {
     cartaSel = cartaSelEl.value || null;
     objSel = null;
     obj2Sel = null;
-    ultimoHtml = "";
-    pintar();
+    pintar(true);
   });
 
   $$("[data-carta]").forEach(b => b.addEventListener("click", () => {
     cartaSel = b.dataset.carta;
     objSel = null;
     obj2Sel = null;
-    ultimoHtml = "";
-    pintar();
+    pintar(true);
   }));
 
   const objSelEl = document.getElementById("objSel");
@@ -514,15 +689,19 @@ function enlazar() {
 
   const ejecutar = document.getElementById("btnEjecutar");
   if (ejecutar) ejecutar.addEventListener("click", () => {
-    if (!cartaSel) { aviso("Elige una carta."); return; }
-    if (!confirm("¿Ejecutar esta carta ahora?")) return;
-    const carta = S.cartas[cartaSel];
+    const sel = cartaSel ? S.cartas[cartaSel] : null;
+    if (!sel || sel.usada || (sel.ronda || 1) > (S.ronda || 0)) {
+      aviso("Elige una carta disponible.");
+      return;
+    }
+    const texto = "¿Ejecutar esta carta ahora? Si no se puede aplicar, quedará marcada «Sin efecto».";
+    if (!confirm(texto)) return;
     let objetivo = objSel || null;
-    if (carta && carta.clave === "lujuria" && obj2Sel) objetivo = [objSel, obj2Sel];
-    const id = cartaSel;
-    conAccion(() => sbEjecutarCarta(store, id, objetivo), "Carta ejecutada.").then(() => {
-      cartaSel = null; objSel = null; obj2Sel = null;
-    });
+    if (sel.clave === "lujuria") objetivo = (objSel && obj2Sel) ? [objSel, obj2Sel] : null;
+    const id = sel.id;
+    reiniciarSeleccion();
+    pintar(true);
+    conAccion(() => sbEjecutarCarta(store, id, objetivo), "Carta ejecutada.");
   });
 
   const btnEnviar = document.getElementById("btnEnviar");

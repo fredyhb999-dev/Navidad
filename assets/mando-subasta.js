@@ -18,8 +18,9 @@ const datosListos = { estado: false, gente: false, votos: false };
 const app = () => document.getElementById("app");
 
 const ETIQUETA_FASE = {
-  lobby: "En espera", puja: "Pujando", empate: "Empate",
-  revelada: "Ganador", abierta: "Regalo abierto", cartas: "Cartas", final: "Fin"
+  lobby: "En espera", puja: "Pujando", revelada: "Ganador",
+  abierta: "Regalo abierto", cartas: "Cartas", acciones: "Acciones en vivo",
+  espera: "Entre rondas", final: "Fin"
 };
 
 async function iniciar() {
@@ -38,6 +39,11 @@ async function iniciar() {
 
   app().addEventListener("focusout", () => setTimeout(pintar, 0));
   setTimeout(pintar, 1500);
+  setInterval(() => {
+    if (!store) return;
+    if (S) sbAutoSiToca(store, S).catch(() => {});
+    pintar();
+  }, 500);
 }
 
 function pintar() {
@@ -45,6 +51,13 @@ function pintar() {
   if (document.activeElement &&
       /SELECT|INPUT|TEXTAREA/.test(document.activeElement.tagName) &&
       app().contains(document.activeElement)) return;
+
+  if (cartaSel && (!S || !S.cartas || !S.cartas[cartaSel] ||
+      S.cartas[cartaSel].usada || (S.cartas[cartaSel].ronda || 1) > (S.ronda || 0))) {
+    cartaSel = null;
+    objSel = null;
+    obj2Sel = null;
+  }
 
   const html = panel();
   if (html !== ultimoHtml) {
@@ -75,92 +88,141 @@ function pantallaPreparar() {
     ${listo ? `<p class="mando-nota">${final ? "En cuanto esté lista, aquí aparecen las pujas." : "Faltan las últimas rondas de la partida."}</p>` : `<p class="mando-nota">Faltan los invitados de la partida.</p>`}`;
 }
 
-function mando() {
+function textoEstado() {
   const f = S.fase;
   const lote = S.loteActual ? S.lotes[S.loteActual] : null;
-  const n = sbNombres(S).length;
-  const pujas = Object.keys(S.pujas || {}).length;
+  if (f === "lobby") return "Listos para la primera puja";
+  if (f === "puja") {
+    const total = sbHabilitados(S).length;
+    return `${lote ? lote.nombre : "Lote"} · ${sbEnviados(S)} de ${total} ya enviaron`;
+  }
+  if (f === "revelada") return `Ganó ${S.ganador ? S.ganador.nombre : ""} · ${S.ganador ? S.ganador.monto : 0} SC`;
+  if (f === "abierta") {
+    if (sbPausaCatafixiaActiva(S)) return "Regalo abierto · pausa de catafixia en curso (mira la tele)";
+    return "Regalo abierto · esperando «Listo para continuar»";
+  }
+  if (f === "cartas") {
+    const total = (S.esperandoListo || []).length;
+    const listos = (S.listos || []).length;
+    return total ? `Momento de las cartas · ${listos} de ${total} ya están listos` : "Momento de las cartas";
+  }
+  if (f === "acciones") return "Acciones en vivo";
+  if (f === "espera") return S.terminarPendiente ? "Última ronda: reparto en camino" : "La siguiente puja está por comenzar";
+  return "";
+}
+
+function mando() {
+  const f = S.fase;
+  const pendiente = S.terminarPendiente && f !== "final";
   const activas = Object.values(S.cartas || {}).filter(c => !c.usada);
 
-  let estado = "";
-  if (f === "lobby") estado = "Listos para la primera puja";
-  else if (f === "puja") estado = `${lote ? lote.nombre : "Lote"} · ${pujas} de ${n} pujaron`;
-  else if (f === "empate") estado = "Empate: " + (S.empate || []).join(" y ");
-  else if (f === "revelada") estado = `Ganó ${S.ganador ? S.ganador.nombre : ""} · ${S.ganador ? S.ganador.monto : 0} SC`;
-  else if (f === "abierta") estado = "Regalo abierto";
-  else if (f === "cartas") estado = "Momento de las cartas";
-
   let botones = "";
-  if (f === "lobby") botones = `<button class="mando-btn wide gold" id="btnIniciar" type="button">Comenzar la primera puja</button>`;
-  if (f === "puja") botones = `<button class="mando-btn wide gold" id="btnCerrar" type="button">Cerrar pujas</button>`;
-  if (f === "empate") botones = `
-    <div class="mando-par">${(S.empate || []).map(nm => `<button class="mando-btn" data-gana="${esc(nm)}" type="button">${esc(nm)}</button>`).join("")}</div>
-    <p class="micro">Toca al que ganó el reto.</p>`;
-  if (f === "revelada") botones = `
-    <button class="mando-btn wide" id="btnQueda" type="button">Que se quede con su regalo</button>
-    <p class="micro">Solo si el ganador no elige en su celular.</p>`;
-  if (f === "abierta") botones = `<button class="mando-btn wide gold" id="btnPasar" type="button">Siguiente ronda · momento de cartas</button>`;
-  if (f === "cartas") botones = `
-    ${(S.orden || []).length ? `<button class="mando-btn wide gold" id="btnIniciar" type="button">Comenzar puja</button>` : ""}
-    <button class="mando-btn wide danger" id="btnTerminar" type="button">Terminar y repartir sobrantes</button>`;
+  if (f === "lobby") {
+    botones = `<button class="mando-btn wide gold" id="btnIniciar" type="button">Comenzar la primera puja</button>`;
+  } else {
+    botones = `<button class="mando-btn wide danger" id="btnTerminar" type="button" ${pendiente ? "disabled" : ""}>${pendiente ? "Terminación pendiente · última ronda" : "Terminar subasta"}</button>`;
+    const nota = f === "espera"
+      ? (pendiente ? "La subasta termina al repartir." : "«Terminar subasta» reparte al momento, sin esperar a la siguiente puja.")
+      : (pendiente ? "Última ronda: la ronda actual se juega completa y después se reparte." : "«Terminar subasta» deja que la ronda actual se juegue completa y después reparte.");
+    botones += `<p class="micro">${nota}</p>`;
+  }
 
   const wallets = sbNombres(S)
     .map(nm => `<span class="mando-saldo">${esc(nm)} <b>${S.cartera[nm] || 0}</b></span>`)
     .join("");
 
   return `
+    ${pendiente ? `<p class="castigo-aviso"><b>Última ronda.</b> La subasta termina al completar esta ronda.</p>` : ""}
     <div class="mando-estado">
       <div class="mando-ronda">${ETIQUETA_FASE[f] || f} · ronda ${S.ronda || 0}</div>
-      <div class="mando-estado-texto">${esc(estado)}</div>
+      <div class="mando-estado-texto">${esc(textoEstado())}</div>
     </div>
     ${botones}
-    ${bloqueCartas(activas)}
+    ${bloqueEnviarCarta()}
+    ${bloqueEmergencia()}
+    ${bloqueEjecutarCarta(activas)}
     <section class="mando-seccion">
       <h2>Carteras <span>SC</span></h2>
       <div class="mando-saldos">${wallets}</div>
     </section>`;
 }
 
-function bloqueCartas(activas) {
-  if (!activas.length) return "";
-  const elegida = cartaSel ? S.cartas[cartaSel] : null;
-  const objetivos = elegida ? sbObjetivos(S, elegida) : [];
-  const enMomento = ["abierta", "cartas"].includes(S.fase);
-  const disponible = elegida ? (S.ronda || 0) >= (elegida.ronda || 1) : false;
-  const puede = enMomento && disponible;
-  const dato = elegida ? (SUB.cartas[elegida.clave] || {}) : {};
-
+function bloqueEnviarCarta() {
   return `
     <section class="mando-seccion">
-      <h2>Cartas activas <span>${activas.length}</span></h2>
+      <h2>Enviar carta <span>Secreta</span></h2>
+      <p class="micro">Se puede enviar en cualquier momento menos al final. Las de poder se usan en el siguiente momento de cartas; los castigos se cumplen solos en ese momento. Si el momento de cartas está abierto, los castigos enviados se ejecutan al enviarlos y las de poder quedan para la ronda siguiente.</p>
+      <div class="mando-carta-detalle">
+        <select id="nuevoDueno" aria-label="A quién se le asigna la carta">${sbNombres(S).map(nm => `<option>${esc(nm)}</option>`).join("")}</select>
+        <select id="nuevaClave" aria-label="Carta que se asigna">
+          ${Object.entries(SUB.cartas).filter(([k]) => k !== "vale").map(([k, v]) => `<option value="${k}">${esc(v.nombre)} (${esc(v.tipo)})</option>`).join("")}
+        </select>
+        <button class="mando-btn wide" id="btnEnviar" type="button">Enviar carta</button>
+      </div>
+    </section>`;
+}
+
+function bloqueEmergencia() {
+  const f = S.fase;
+  const botones = [];
+
+  if (f === "puja") botones.push(`<button class="mando-btn" id="btnCerrar" type="button">Cerrar puja</button>`);
+  if (f === "revelada") botones.push(`<button class="mando-btn" id="btnQueda" type="button">Que se quede con su regalo</button>`);
+  if (f === "abierta") {
+    botones.push(`<button class="mando-btn" id="btnDarPorListo" type="button">Dar por listo</button>`);
+    if (sbPausaCatafixiaActiva(S)) botones.push(`<button class="mando-btn" id="btnSaltar" type="button">Saltar espera</button>`);
+  }
+  if (f === "cartas") botones.push(`<button class="mando-btn" id="btnCerrarCartas" type="button">Cerrar el momento de las cartas</button>`);
+  if (f === "acciones" || f === "espera") botones.push(`<button class="mando-btn" id="btnSaltar" type="button">Saltar espera</button>`);
+  botones.push(`<button class="mando-btn ghost" id="btnReiniciar" type="button">Reiniciar subasta</button>`);
+
+  return `
+    <section class="mando-seccion mando-emergencia">
+      <h2>Controles de emergencia <span>Solo si algo se atasca</span></h2>
+      <p class="micro">En el proceso normal no hacen falta. Úsalos solo si alguien se cuelga o algo no avanza.</p>
+      ${botones.join("")}
+    </section>`;
+}
+
+function bloqueEjecutarCarta(activas) {
+  const enMomento = ["abierta", "cartas"].includes(S.fase);
+  const ronda = S.ronda || 0;
+  const ejecutables = activas
+    .filter(c => (c.ronda || 1) <= ronda)
+    .sort((a, b) => ((a.ronda || 1) - (b.ronda || 1)) || (sbSeqCarta(a.id) - sbSeqCarta(b.id)));
+  const elegida = cartaSel ? ejecutables.find(c => c.id === cartaSel) : null;
+  const objetivos = elegida ? sbObjetivos(S, elegida) : [];
+  const dato = elegida ? (SUB.cartas[elegida.clave] || {}) : {};
+
+  let cuerpo = "";
+  if (!ejecutables.length) {
+    cuerpo = `<p class="micro">No hay cartas disponibles para ejecutar en esta ronda.</p>`;
+  } else {
+    cuerpo = `
       <div class="mando-par" style="grid-template-columns:1fr 1fr">
-        ${activas.map(c => `
+        ${ejecutables.map(c => `
           <button class="mando-btn small ${cartaSel === c.id ? "gold" : ""}" data-carta="${c.id}" type="button">
             ${esc(c.dueno)} · ${esc((SUB.cartas[c.clave] || {}).nombre || c.clave)}
           </button>`).join("")}
       </div>
-
       ${elegida ? `
         <div class="mando-carta-detalle">
           <p class="micro">${esc(dato.texto || "")}</p>
-          ${!disponible ? `<p class="micro">Disponible en la ronda ${elegida.ronda}.</p>` : ""}
-          ${objetivos.length ? `<select id="objSel">${objetivos.map(o => `<option value="${esc(o.id)}">${esc(o.texto)}</option>`).join("")}</select>` : `<p class="micro">No necesita objetivo.</p>`}
-          ${elegida.clave === "lujuria" ? `<select id="obj2Sel">${objetivos.map(o => `<option value="${esc(o.id)}">${esc(o.texto)}</option>`).join("")}</select>` : ""}
-          <button class="mando-btn wide gold" id="btnEjecutar" type="button" ${puede ? "" : "disabled"}>
-            ${!enMomento ? "Solo en el momento de cartas" : !disponible ? `Disponible en la ronda ${elegida.ronda}` : "Ejecutar carta"}
+          ${objetivos.length
+            ? `<select id="objSel">${objetivos.map(o => `<option value="${esc(o.id)}" ${objSel === o.id ? "selected" : ""}>${esc(o.texto)}</option>`).join("")}</select>`
+            : `<p class="micro">No necesita objetivo.</p>`}
+          ${elegida.clave === "lujuria" ? `<select id="obj2Sel">${objetivos.map(o => `<option value="${esc(o.id)}" ${obj2Sel === o.id ? "selected" : ""}>${esc(o.texto)}</option>`).join("")}</select>` : ""}
+          <button class="mando-btn wide gold" id="btnEjecutar" type="button" ${enMomento ? "" : "disabled"}>
+            ${enMomento ? "Ejecutar carta" : "Solo en regalo abierto o en el momento de cartas"}
           </button>
-        </div>` : ""}
+        </div>` : ""}`;
+  }
 
-      <div class="mando-carta-detalle">
-        <p class="micro">Asignar una carta nueva</p>
-        <select id="nuevoDueno" aria-label="A quién se le asigna la carta">${sbNombres(S).map(nm => `<option>${esc(nm)}</option>`).join("")}</select>
-        <select id="nuevaClave" aria-label="Carta que se asigna">
-          ${Object.entries(SUB.cartas).filter(([k]) => k !== "vale").map(([k, v]) => `<option value="${k}">${esc(v.nombre)} (${v.tipo})</option>`).join("")}
-        </select>
-        <button class="mando-btn wide" id="btnEnviar" type="button">Enviar carta</button>
-      </div>
-
-      <p class="micro">La tele no lo dirá hasta que se ejecute. Tú llevas el control.</p>
+  return `
+    <section class="mando-seccion mando-emergencia">
+      <h2>Ejecutar carta <span>Emergencia</span></h2>
+      <p class="micro">Solo en el regalo abierto o en el momento de las cartas. Si la carta no se puede aplicar con ese objetivo (o con el automático), queda marcada «Sin efecto». Las cartas de rondas futuras no se muestran ni se consumen.</p>
+      ${cuerpo}
     </section>`;
 }
 
@@ -176,16 +238,43 @@ function mirarSubasta() {
   sbAsegurar(store, E, GENTE, VOTOS).catch(() => {});
 }
 
+function confirmarTerminar() {
+  if (!S || S.terminarPendiente || S.fase === "lobby" || S.fase === "final") return;
+  const texto = S.fase === "espera"
+    ? "¿Terminar la subasta ahora? Se repartirán al momento las cajas que quedan."
+    : "¿Terminar la subasta al completar esta ronda? La ronda actual se juega completa (con cartas y los 5 minutos de acciones en vivo) y después se reparte.";
+  if (!confirm(texto)) return;
+  const ok = S.fase === "espera"
+    ? "Subasta terminada: reparto hecho."
+    : "Última ronda marcada: la subasta termina al completar esta ronda.";
+  accion(() => sbTerminar(store), ok);
+}
+
+async function preparar() {
+  if (!E || !E.gente || !E.gente.length) { aviso("Faltan invitados."); return; }
+  if (!datosListos.estado || !datosListos.gente || !datosListos.votos) {
+    aviso("Espera un momento: faltan datos por cargar.");
+    return;
+  }
+  if (S && S.fase) {
+    const texto = S.fase === "lobby"
+      ? "¿Reiniciar la subasta? Se vuelven a repartir las carteras, las cajas y las cartas."
+      : "Ya empezó la subasta. Se borrarán las pujas, las cartas y el reparto. ¿Reiniciarla desde cero?";
+    if (!confirm(texto)) return;
+  }
+  cartaSel = null; objSel = null; obj2Sel = null;
+  await accion(() => sbTx(store, () => sbEstadoInicial(E, GENTE, VOTOS)), "Subasta reiniciada.");
+}
+
 function enlazar() {
   const iniciarBtn = document.getElementById("btnIniciar");
-  if (iniciarBtn) iniciarBtn.addEventListener("click", () => accion(() => sbIniciarRonda(store), "Ronda abierta."));
+  if (iniciarBtn) iniciarBtn.addEventListener("click", () => accion(() => sbIniciarRonda(store), "Primera puja abierta."));
+
+  const terminar = document.getElementById("btnTerminar");
+  if (terminar) terminar.addEventListener("click", confirmarTerminar);
 
   const cerrar = document.getElementById("btnCerrar");
-  if (cerrar) cerrar.addEventListener("click", () => accion(() => sbCerrar(store), "Pujas cerradas."));
-
-  document.querySelectorAll("[data-gana]").forEach(b => b.addEventListener("click", () =>
-    accion(() => sbResolver(store, b.dataset.gana), "Empate resuelto.")
-  ));
+  if (cerrar) cerrar.addEventListener("click", () => accion(() => sbCerrar(store), "Puja cerrada con lo enviado."));
 
   const queda = document.getElementById("btnQueda");
   if (queda) queda.addEventListener("click", () => {
@@ -193,20 +282,30 @@ function enlazar() {
     accion(() => sbCatafixia(store, S.ganador.nombre, null), "Se queda con su regalo.");
   });
 
-  const pasar = document.getElementById("btnPasar");
-  if (pasar) pasar.addEventListener("click", () => accion(() => sbPasar(store), "Momento de las cartas."));
+  const darPorListo = document.getElementById("btnDarPorListo");
+  if (darPorListo) darPorListo.addEventListener("click", () => accion(() => sbDarPorListo(store), "Listo: empieza el momento de las cartas."));
 
-  const terminar = document.getElementById("btnTerminar");
-  if (terminar) terminar.addEventListener("click", () => {
-    if (!confirm("¿Terminar la subasta y repartir los sobrantes?")) return;
-    accion(() => sbTerminar(store), "Sobrantes repartidos.");
+  const cerrarCartas = document.getElementById("btnCerrarCartas");
+  if (cerrarCartas) cerrarCartas.addEventListener("click", () => accion(() => sbCerrarCartas(store), "Momento de las cartas cerrado."));
+
+  const saltar = document.getElementById("btnSaltar");
+  if (saltar) saltar.addEventListener("click", () => accion(() => sbSaltarEspera(store), "Espera saltada."));
+
+  const reiniciar = document.getElementById("btnReiniciar");
+  if (reiniciar) reiniciar.addEventListener("click", preparar);
+
+  const enviar = document.getElementById("btnEnviar");
+  if (enviar) enviar.addEventListener("click", () => {
+    const quien = (document.getElementById("nuevoDueno") || {}).value;
+    const clave = (document.getElementById("nuevaClave") || {}).value;
+    if (!quien || !clave) return;
+    accion(() => sbEnviarCarta(store, quien, clave), "Carta enviada en secreto.");
   });
 
   document.querySelectorAll("[data-carta]").forEach(b => b.addEventListener("click", () => {
     cartaSel = b.dataset.carta;
     objSel = null;
     obj2Sel = null;
-    ultimoHtml = "";
     pintar();
   }));
 
@@ -219,24 +318,24 @@ function enlazar() {
   const ejecutar = document.getElementById("btnEjecutar");
   if (ejecutar) ejecutar.addEventListener("click", () => {
     if (!cartaSel) { aviso("Elige una carta."); return; }
-    if (!confirm("¿Ejecutar esta carta ahora?")) return;
     const carta = S.cartas[cartaSel];
+    if (!carta || carta.usada || (carta.ronda || 1) > (S.ronda || 0)) {
+      aviso("Elige una carta disponible.");
+      return;
+    }
+    if (!["abierta", "cartas"].includes(S.fase)) {
+      aviso("Solo en el regalo abierto o en el momento de las cartas.");
+      return;
+    }
+    const texto = "¿Ejecutar esta carta ahora? Si no se puede aplicar, quedará marcada «Sin efecto».";
+    if (!confirm(texto)) return;
     const uno = document.getElementById("objSel");
-    let objetivo = uno ? uno.value : null;
     const dos = document.getElementById("obj2Sel");
-    if (dos) objetivo = [uno.value, dos.value];
+    let objetivo = uno ? uno.value : null;
+    if (dos) objetivo = (uno && uno.value && dos.value) ? [uno.value, dos.value] : null;
     const id = cartaSel;
-    accion(() => sbEjecutarCarta(store, id, objetivo), "Carta ejecutada.").then(() => {
-      cartaSel = null; objSel = null; obj2Sel = null;
-    });
-  });
-
-  const enviar = document.getElementById("btnEnviar");
-  if (enviar) enviar.addEventListener("click", () => {
-    const quien = (document.getElementById("nuevoDueno") || {}).value;
-    const clave = (document.getElementById("nuevaClave") || {}).value;
-    if (!quien || !clave) return;
-    accion(() => sbEnviarCarta(store, quien, clave), "Carta enviada en secreto.");
+    cartaSel = null; objSel = null; obj2Sel = null;
+    accion(() => sbEjecutarCarta(store, id, objetivo), "Carta ejecutada.");
   });
 
   const nuevaPartida = document.getElementById("nuevaPartida");

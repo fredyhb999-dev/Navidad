@@ -42,4 +42,4 @@ No cambian según el modo. En modo de prueba conviven en el mismo navegador con 
 
 ## Arranque de la subasta
 
-`sbAsegurar()` (en `assets/subasta-comun.js`) crea la subasta sola en cuanto el estado queda en `fase: "final"` y hay invitados; se llama desde el menú, el panel, los dos mandos y la consola de la subasta. Una subasta solo es válida si su `partida` coincide con la de la partida actual (`sbVigente`).
+`sbAsegurar()` (en `assets/subasta-comun.js`) crea la subasta sola en cuanto el estado queda en `fase: "final"` y hay invitados; se llama desde el menú, el panel, los dos mandos y la consola de la subasta. Una subasta solo es válida si su `version` coincide con `SUB.version` y su `partida` coincide con la de la partida actual (`sbVigente`); si no, se reemplaza el documento entero con una subasta nueva. Todas las pantallas abiertas (menú, dos mandos, consola, tele y celulares) disparan con `sbAutoSiToca` / `sbAuto` las transiciones vencidas de las esperas (`pausaCatafixiaHasta`, `accionesHasta`, `esperaHasta`), una sola vez mediante `txDoc`.

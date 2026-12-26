@@ -186,7 +186,6 @@ function vistaLobby() {
       </section>
 
       ${panelInvitados()}
-      ${panelRondasSubasta()}
       ${panelQR()}
       ${panelContenidoResumen()}
       ${panelTele()}
@@ -230,7 +229,6 @@ function vistaMarcha() {
         </div>
       </section>
 
-      ${panelRondasSubasta()}
       ${panelGentePuntos()}
       ${panelMisiones()}
       ${panelCastigos()}
@@ -265,7 +263,6 @@ function vistaFinal() {
           <button class="btn danger" id="volverLobby">Volver al inicio sin borrar</button>
         </div>
       </section>
-      ${panelRondasSubasta()}
       ${panelQR()}
       ${panelTele()}
     </div>`;
@@ -570,31 +567,6 @@ function panelContenidoResumen() {
     </section>`;
 }
 
-function textoPreviewSubasta(n, r) {
-  if (!n) return "Falta anotar invitados para calcular los regalos.";
-  const lotes = n * r;
-  const cajas = n;
-  const total = n * (r + 1);
-  return `${n} invitados · ${r} ${r === 1 ? "ronda" : "rondas"} de subasta → ${lotes} ${lotes === 1 ? "lote" : "lotes"} + ${cajas} ${cajas === 1 ? "caja" : "cajas"} = ${total} regalos.`;
-}
-
-function panelRondasSubasta() {
-  const n = (E.gente || []).length;
-  const r = Math.min(3, Math.max(1, Number(E.rondasSubasta) || 1));
-  return `
-    <section class="panel">
-      <h2>Subasta <span>Rondas</span></h2>
-      <p class="lead">Cuántas rondas de puja habrá al terminar la partida. Cada invitado recibe un lote por ronda, más una caja de catafixia. Si la subasta ya empezó, el cambio se aplica al reiniciarla.</p>
-      <div class="campo" style="max-width:220px">
-        <label for="rondasSubasta">Rondas de la subasta</label>
-        <select id="rondasSubasta">
-          ${[1, 2, 3].map(x => `<option value="${x}" ${r === x ? "selected" : ""}>${x} ${x === 1 ? "ronda" : "rondas"}</option>`).join("")}
-        </select>
-      </div>
-      <p class="micro" id="previewSubasta">${textoPreviewSubasta(n, r)}</p>
-    </section>`;
-}
-
 function panelGuion() {
   const rondas = (E.guion && E.guion.rondas) || [];
   return `
@@ -853,14 +825,6 @@ function enlazar() {
   const empezar = document.getElementById("empezar");
   if (empezar) empezar.addEventListener("click", comenzar);
 
-  const rondasSubasta = document.getElementById("rondasSubasta");
-  if (rondasSubasta) rondasSubasta.addEventListener("change", async () => {
-    const r = Math.min(3, Math.max(1, Number(rondasSubasta.value) || 1));
-    await store.setEstado({ rondasSubasta: r });
-    const prev = document.getElementById("previewSubasta");
-    if (prev) prev.textContent = textoPreviewSubasta((E.gente || []).length, r);
-  });
-
   const pausar = document.getElementById("pausar");
   if (pausar) pausar.addEventListener("click", alternarPausa);
 
@@ -1019,7 +983,6 @@ async function comenzar() {
 
   const minutos = Number((document.getElementById("minutos") || {}).value) || E.minutos || 10;
   const titulo = ((document.getElementById("titulo") || {}).value || E.titulo || "Nochebuena 2026").trim();
-  const rondasSubasta = Math.min(3, Math.max(1, Number((document.getElementById("rondasSubasta") || {}).value) || E.rondasSubasta || 1));
   const semilla = semillaNueva();
   const usadosBase = E.usados || {};
   const guion = construirGuion(nombres, semilla, C, usadosBase);
@@ -1030,7 +993,7 @@ async function comenzar() {
 
   await store.setEstado({
     ...estadoLobby(),
-    titulo, fase: "jugando", ronda: 1, rondas: guion.total, minutos, rondasSubasta,
+    titulo, fase: "jugando", ronda: 1, rondas: guion.total, minutos,
     inicio: ahora, finRonda: ahora + minutos * 60000,
     guion, gente: nombres, semilla, partida: ahora,
     alexa: E.alexa || null,

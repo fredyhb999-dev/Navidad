@@ -89,18 +89,22 @@ function estadoSubasta() {
   if (f === "final") return { tono: "listo", texto: "Terminada", detalle: `${dados} de ${total} regalos repartidos` };
   if (f === "lobby") return { tono: "espera", texto: "Preparada", detalle: "Lista para la primera puja" };
   if (f === "puja") {
-    const cuantas = Object.keys(S.pujas || {}).length;
-    const jugadores = Object.keys(S.cartera || {}).length;
-    return { tono: "vivo", texto: `Pujando · ronda ${S.ronda || 0}`, detalle: `${cuantas} de ${jugadores} ya pujaron` };
-  }
-  if (f === "empate") {
-    return { tono: "pausa", texto: "Empate", detalle: `${(S.empate || []).join(" y ")}` };
+    const totalHab = sbHabilitados(S).length;
+    return { tono: "vivo", texto: `Pujando · ronda ${S.ronda || 0}`, detalle: `${sbEnviados(S)} de ${totalHab} ya enviaron` };
   }
   if (f === "revelada") {
     return { tono: "pausa", texto: "Ganador", detalle: S.ganador ? `${S.ganador.nombre} · ${S.ganador.monto} SC` : "" };
   }
   if (f === "abierta") return { tono: "pausa", texto: "Regalo abierto", detalle: `${dados} de ${total} regalos repartidos` };
-  if (f === "cartas") return { tono: "vivo", texto: `Cartas · ronda ${S.ronda || 0}`, detalle: `${dados} de ${total} regalos repartidos` };
+  if (f === "cartas") {
+    const totalListos = (S.esperandoListo || []).length;
+    const listos = (S.listos || []).length;
+    return { tono: "vivo", texto: `Cartas · ronda ${S.ronda || 0}`, detalle: totalListos ? `${listos} de ${totalListos} ya están listos` : `${dados} de ${total} regalos repartidos` };
+  }
+  if (f === "acciones") {
+    return { tono: "vivo", texto: `Acciones en vivo · ronda ${S.ronda || 0}`, detalle: S.terminarPendiente ? "Última ronda" : `${dados} de ${total} regalos repartidos` };
+  }
+  if (f === "espera") return { tono: "espera", texto: "Entre rondas", detalle: S.terminarPendiente ? "Última ronda: se reparte al momento" : "La siguiente puja está por comenzar" };
   return { tono: "espera", texto: f, detalle: "" };
 }
 
@@ -135,7 +139,7 @@ function grupos() {
         { titulo: "Carta del invitado", etiqueta: "Celular", simbolo: "✉", pagina: "index.html", qr: true,
           texto: "Cada quien elige su nombre una vez y juega la misión desde su teléfono." },
         { titulo: "Puja", etiqueta: "Celular", simbolo: "🔨", pagina: "puja.html", qr: true, qrPagina: "invertir.html",
-          texto: "Cada invitado cambia sus puntos a SnowCoins y después puja por los lotes." }
+          texto: "Cada invitado cambia sus puntos a SnowCoins y después puja por los lotes, decide su catafixia y usa sus cartas." }
       ]
     },
     {
@@ -146,9 +150,9 @@ function grupos() {
         { titulo: "Mando del juego", etiqueta: "Celular", simbolo: "▶", pagina: "mando.html",
           texto: "Pausar, avanzar, sumar minutos y mandar castigos desde el teléfono." },
         { titulo: "Consola de la subasta", etiqueta: "Computadora", simbolo: "⚖", pagina: "subasta.html",
-          texto: "Revisa las carteras, los lotes y ejecuta las cartas." },
+          texto: "Revisa las carteras, los lotes, las cartas y los controles de emergencia." },
         { titulo: "Mando de la subasta", etiqueta: "Celular", simbolo: "🕹", pagina: "mando-subasta.html",
-          texto: "Pujas, catafixia y cartas desde el teléfono, con botones grandes." }
+          texto: "Empezar la primera puja, enviar cartas y terminar desde el teléfono, con botones grandes." }
       ]
     },
     {
@@ -157,7 +161,7 @@ function grupos() {
         { titulo: "Tele del juego", etiqueta: "Sala", simbolo: "📺", pagina: "tele.html",
           texto: "La sala durante la misión: rondas, votaciones y tabla de puntos." },
         { titulo: "Tele de la subasta", etiqueta: "Sala", simbolo: "📺", pagina: "subasta.html", extra: { tv: "1" },
-          texto: "La sala durante la puja: lote actual, ganador y reparto final." }
+          texto: "La sala durante la subasta: lote, ganador, regalo abierto, cartas, cuentas atrás y reparto final." }
       ]
     }
   ];
@@ -294,6 +298,10 @@ async function iniciar() {
   store.subasta((sub) => { S = sub; pintar(); });
 
   setTimeout(pintar, 1500);
+  setInterval(() => {
+    if (!store) return;
+    if (S) sbAutoSiToca(store, S).catch(() => {});
+  }, 500);
 }
 
 function mirarSubasta() {

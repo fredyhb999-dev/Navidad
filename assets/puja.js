@@ -24,6 +24,11 @@ async function iniciar() {
   yo = localStorage.getItem("nv_yo") || null;
   app().addEventListener("focusout", () => setTimeout(pintar, 0));
   setTimeout(pintar, 1800);
+  setInterval(() => {
+    if (!store) return;
+    if (S) sbAutoSiToca(store, S).catch(() => {});
+    pintar();
+  }, 500);
 }
 
 function pintar() {
@@ -76,6 +81,7 @@ function pantallaNombre() {
 function pantalla() {
   const regalos = sbRegalos(S, yo);
   const cartas = Object.values(S.cartas || {}).filter(c => c.dueno === yo && !c.usada);
+  const verCartas = S.fase !== "final" && cartas.length;
 
   return `
     <article class="letter">
@@ -85,11 +91,14 @@ function pantalla() {
         <h1>${esc(yo)}</h1>
         <p>${S.cartera[yo] || 0} SC · ${regalos.length} ${regalos.length === 1 ? "regalo" : "regalos"} · ${cartas.length} ${cartas.length === 1 ? "carta" : "cartas"}</p>
       </div>
+      ${S.terminarPendiente && S.fase !== "final"
+        ? `<p class="castigo-aviso"><b>Última ronda.</b> La subasta termina al completar esta ronda.</p>`
+        : ""}
       ${cuerpoFase()}
       ${regalos.length ? bloqueRegalos(regalos) : ""}
     </article>
-    ${cartas.length ? `<button class="btn-cartas" id="btnCartas" type="button" title="Mis cartas" aria-label="Mis cartas">🃏<span>${cartas.length}</span></button>` : ""}
-    ${cartas.length && cartasAbiertas ? `
+    ${verCartas ? `<button class="btn-cartas" id="btnCartas" type="button" title="Mis cartas" aria-label="Mis cartas">🃏<span>${cartas.length}</span></button>` : ""}
+    ${verCartas && cartasAbiertas ? `
       <div class="carta-modal" role="dialog" aria-label="Tus cartas">
         <div class="carta-caja">
           <div class="carta-cabeza"><b>Tus cartas</b><button id="cerrarCartas" type="button" aria-label="Cerrar">✕</button></div>
@@ -109,23 +118,16 @@ function cuerpoFase() {
   }
 
   if (f === "puja") return bloquePuja();
-  if (f === "empate") {
-    const en = (S.empate || []).includes(yo);
-    return `<div class="espera"><div class="aro">★</div><h2>${en ? "Estás en el empate" : "Hay un empate"}</h2>
-      <p class="micro">${en ? "El grupo decide con un reto." : (S.empate || []).map(esc).join(" y ") + " se lo juegan con un reto."}</p></div>`;
-  }
   if (f === "revelada") return bloqueGanador();
-  if (f === "abierta") {
-    const lote = S.lotes[S.loteActual];
-    if (lote && lote.dueno === yo) {
-      return `<div class="espera"><div class="aro">★</div><h2>Te tocó</h2><p class="note" style="margin-top:10px">${esc(lote.contenido)}</p></div>`;
-    }
-    return `<div class="espera"><div class="aro">★</div><h2>Se abrió un regalo</h2>
-      <p class="micro">${esc((lote && lote.dueno) || "")} ya vio el suyo.</p></div>`;
+  if (f === "abierta") return bloqueAbierta();
+  if (f === "cartas") return bloqueCartasMomento();
+  if (f === "acciones") {
+    return `<div class="espera"><div class="aro">★</div><h2>Acciones en vivo</h2>
+      <p class="micro">Mira la tele y haz las acciones que indican las cartas.</p></div>`;
   }
-  if (f === "cartas") {
-    return `<div class="espera"><div class="aro">★</div><h2>Momento de las cartas</h2>
-      <p class="micro">El organizador está manejando la ronda. Si tienes una carta, puedes usarla.</p></div>`;
+  if (f === "espera") {
+    return `<div class="espera"><div class="aro">★</div><h2>La siguiente puja está por comenzar</h2>
+      <p class="micro">Atento a tu celular.</p></div>`;
   }
   if (f === "final") {
     return `<div class="espera"><div class="aro">★</div><h2>Subasta terminada</h2><p class="micro">Gracias por jugar.</p></div>`;
@@ -136,17 +138,45 @@ function cuerpoFase() {
 function bloquePuja() {
   const lote = S.lotes[S.loteActual];
   if (!lote) return "";
-  const puede = sbPuedePujar(S, yo);
+  const habilitados = sbHabilitados(S);
+  const total = habilitados.length;
+  const enviadas = sbEnviados(S);
+  const habilitado = habilitados.includes(yo);
+  const decidido = sbYaDecidio(S, yo);
   const miPuja = (S.pujas || {})[yo];
-  const pujaron = Object.keys(S.pujas || {}).length;
+  const sinPuja = (S.noPuja || {})[yo] === S.ronda;
+  const borrador = (S.borradores || {})[yo];
 
-  const tope = Number(S.tope) || 1;
   let aviso = "";
-  if (!puede) {
-    if ((S.sinPuja || {})[yo] === S.ronda) {
+  if (!habilitado) {
+    if (sbBloqueadoPereza(S, yo)) {
       aviso = `<p class="castigo-aviso">Te quedaste dormido: esta ronda no pujas.</p>`;
-    } else if (sbRegalos(S, yo).length >= tope) {
-      aviso = `<p class="castigo-aviso">Ya tienes ${tope === 1 ? "un regalo" : tope + " regalos"}. Espera a que todos tengan uno para pujar por otro.</p>`;
+    } else {
+      aviso = `<p class="castigo-aviso">Tienes ${S.cartera[yo] || 0} SC y la puja mínima es ${SUB.minimo} SC. Esta ronda no pujas.</p>`;
+    }
+  }
+
+  let cuerpo = "";
+  if (habilitado) {
+    if (decidido) {
+      cuerpo = miPuja
+        ? `<div class="hecho">Enviaste tu puja: <b>${miPuja.monto} SC</b>. Ya no se puede cambiar.</div>`
+        : sinPuja
+          ? `<div class="hecho">Dijiste que no pujas esta ronda.</div>`
+          : `<div class="hecho">Tu decisión de esta ronda ya está enviada.</div>`;
+    } else {
+      cuerpo = `
+        <div class="campo" style="margin-top:14px">
+          <label for="miPuja">Tu puja (mínimo ${SUB.minimo} SC · tienes ${S.cartera[yo]} SC)</label>
+          <input id="miPuja" type="number" inputmode="numeric" min="${SUB.minimo}" max="${S.cartera[yo]}" step="50" value="${borrador || ""}" placeholder="0">
+        </div>
+        ${borrador ? `<p class="micro">Borrador guardado: <b>${borrador} SC</b>. Puedes cambiarlo o enviarlo.</p>` : ""}
+        <div class="puja-acciones">
+          <button class="seal" id="btnEnviarPuja" type="button">Enviar puja</button>
+          <button class="seal ghost" id="btnGuardarPuja" type="button">Guardar puja</button>
+          <button class="seal ghost" id="btnNoPuja" type="button">No puja</button>
+        </div>
+        <p class="micro">«Guardar puja» deja un borrador que puedes cambiar. «Enviar puja» cierra tu decisión y ya no se puede cambiar.</p>`;
     }
   }
 
@@ -154,16 +184,9 @@ function bloquePuja() {
     <div class="round-tag">Ronda ${S.ronda} · puja</div>
     <h2>${esc(lote.nombre)}</h2>
     <p class="micro" style="margin-bottom:8px">${esc(lote.pista)}</p>
-    <div class="voto-paso"><span>${pujaron} de ${sbNombres(S).length} ya pujaron</span></div>
+    <div class="voto-paso"><span>${enviadas} de ${total} ya enviaron</span></div>
     ${aviso}
-    ${puede ? `
-      <div class="campo" style="margin-top:14px">
-        <label for="miPuja">Tu puja (mínimo ${SUB.minimo} SC · tienes ${S.cartera[yo]} SC)</label>
-        <input id="miPuja" type="number" inputmode="numeric" min="${SUB.minimo}" max="${S.cartera[yo]}" step="50" value="${miPuja || ""}" placeholder="0">
-      </div>
-      <button class="seal" id="btnPujar" type="button">${miPuja ? "Cambiar mi puja" : "Pujar"}</button>
-      ${miPuja ? `<p class="micro">Tu puja actual: <b>${miPuja} SC</b>.</p>` : ""}
-    ` : ""}`;
+    ${cuerpo}`;
 }
 
 function bloqueGanador() {
@@ -174,6 +197,13 @@ function bloqueGanador() {
   }
 
   const cajas = Object.values(S.lotes).filter(l => l.tipo === "catafixia" && !l.dueno);
+  if (!cajas.length) {
+    return `
+      <div class="round-tag">Ganaste</div>
+      <h2>${S.ganador.monto} SC por tu regalo</h2>
+      <p class="micro">Ya no quedan cajas de catafixia: te quedas con este regalo.</p>
+      <button class="seal" id="btnQueda" type="button">Me quedo con mi regalo</button>`;
+  }
   return `
     <div class="round-tag">Ganaste</div>
     <h2>${S.ganador.monto} SC por tu regalo</h2>
@@ -189,6 +219,47 @@ function bloqueGanador() {
     <p class="micro">A ciegas: no sabes qué hay en la caja. Tu regalo se queda en la zona.</p>`;
 }
 
+function bloqueAbierta() {
+  const lote = S.lotes[S.loteActual];
+  if (!lote) return "";
+  const esMio = S.ganador && S.ganador.nombre === yo;
+  if (!esMio) {
+    return `<div class="espera"><div class="aro">★</div><h2>Se abrió un regalo</h2>
+      <p class="micro">${esc((lote && lote.dueno) || "")} ya vio el suyo. Espera a que continúe.</p></div>`;
+  }
+
+  const enPausa = sbPausaCatafixiaActiva(S);
+  const cambio = S.catafixia && S.catafixia.eleccion === "cambio";
+  return `
+    <div class="round-tag">Regalo abierto</div>
+    <h2>Te tocó</h2>
+    <p class="note" style="margin-top:10px">${esc(lote.contenido)}</p>
+    <p class="micro" style="margin-top:8px">${esc(lote.nombre)}${cambio ? " · Catafixia" : ""}</p>
+    <button class="seal" id="btnListo" type="button" ${enPausa ? "disabled" : ""}>Listo para continuar</button>
+    ${enPausa
+      ? `<p class="micro">La tele está mostrando la cuenta atrás. En cuanto termine, podrás continuar.</p>`
+      : `<p class="micro">Cuando pulses, empieza el momento de las cartas.</p>`}`;
+}
+
+function bloqueCartasMomento() {
+  const esperando = (S.esperandoListo || []).includes(yo);
+  const listo = (S.listos || []).includes(yo);
+
+  if (esperando && !listo) {
+    return `<div class="round-tag">Ronda ${S.ronda} · cartas</div>
+      <h2>Momento de las cartas</h2>
+      <p class="micro">Usa las cartas que quieras desde el botón 🃏. Cuando termines, pulsa «Ya estoy listo».</p>
+      <button class="seal" id="btnYaListo" type="button">Ya estoy listo</button>
+      <p class="micro">Si te queda alguna sin usar, se ejecutará sola en la siguiente ronda.</p>`;
+  }
+  if (esperando && listo) {
+    return `<div class="espera"><div class="aro">★</div><h2>Ya estás listo</h2>
+      <p class="micro">Esperando a los demás…</p></div>`;
+  }
+  return `<div class="espera"><div class="aro">★</div><h2>Momento de las cartas</h2>
+    <p class="micro">Quienes tienen cartas están decidiendo qué usar. Espera un momento.</p></div>`;
+}
+
 function bloqueRegalos(regalos) {
   return `
     <div class="stats" style="margin-top:16px">
@@ -200,13 +271,12 @@ function bloqueRegalos(regalos) {
 
 function tarjetaCarta(c) {
   const d = SUB.cartas[c.clave] || { nombre: c.clave, texto: "", tipo: "poder" };
-  const lista = d.tipo === "castigo" ? [] : sbObjetivos(S, c, yo);
 
   if (d.tipo === "castigo") {
     return `<div class="puja-carta">
       <b>${esc(d.nombre)}</b>
       <p>${esc(d.texto)}</p>
-      <p class="micro">Te va a caer. No se puede usar: se cumple sola.</p>
+      <p class="micro">Te va a caer. No se puede usar: se cumple sola en el momento de las cartas.</p>
     </div>`;
   }
 
@@ -218,7 +288,15 @@ function tarjetaCarta(c) {
     </div>`;
   }
 
-  if (!["abierta", "cartas"].includes(S.fase)) {
+  if ((c.limite || c.ronda || 1) < (S.ronda || 0)) {
+    return `<div class="puja-carta">
+      <b>${esc(d.nombre)}</b>
+      <p>${esc(d.texto)}</p>
+      <p class="micro">Vencida: se ejecutará sola al empezar el momento de las cartas.</p>
+    </div>`;
+  }
+
+  if (S.fase !== "cartas") {
     return `<div class="puja-carta">
       <b>${esc(d.nombre)}</b>
       <p>${esc(d.texto)}</p>
@@ -226,15 +304,40 @@ function tarjetaCarta(c) {
     </div>`;
   }
 
+  if ((S.listos || []).includes(yo)) {
+    return `<div class="puja-carta">
+      <b>${esc(d.nombre)}</b>
+      <p>${esc(d.texto)}</p>
+      <p class="micro">Ya estás listo. Si no la usaste, se ejecutará sola en la siguiente ronda.</p>
+    </div>`;
+  }
+
+  const lista = sbObjetivos(S, c, yo);
+  if (!lista.length) {
+    return `<div class="puja-carta">
+      <b>${esc(d.nombre)}</b>
+      <p>${esc(d.texto)}</p>
+      <p class="micro">No se puede aplicar ahora. Si no la usas, se ejecutará sola cuando venza.</p>
+    </div>`;
+  }
+
   const opciones = lista.map(o => `<option value="${esc(o.id)}">${esc(o.texto)}</option>`).join("");
 
   if (c.clave === "lujuria") {
+    if (lista.length < 2) {
+      return `<div class="puja-carta">
+        <b>${esc(d.nombre)}</b>
+        <p>${esc(d.texto)}</p>
+        <p class="micro">Hacen falta dos jugadores con regalo para usarla.</p>
+      </div>`;
+    }
+    const opciones2 = lista.map((o, i) => `<option value="${esc(o.id)}" ${i === 1 ? "selected" : ""}>${esc(o.texto)}</option>`).join("");
     return `<div class="puja-carta">
       <b>${esc(d.nombre)}</b>
       <p>${esc(d.texto)}</p>
       <div class="controls" style="margin:8px 0 0">
         <select id="obj-${c.id}">${opciones}</select>
-        <select id="obj2-${c.id}">${opciones}</select>
+        <select id="obj2-${c.id}">${opciones2}</select>
       </div>
       <button class="seal small" data-usar="${c.id}" type="button">Usar</button>
     </div>`;
@@ -243,7 +346,7 @@ function tarjetaCarta(c) {
   return `<div class="puja-carta">
     <b>${esc(d.nombre)}</b>
     <p>${esc(d.texto)}</p>
-    ${lista.length ? `<select id="obj-${c.id}">${opciones}</select>` : ""}
+    <select id="obj-${c.id}">${opciones}</select>
     <button class="seal small" data-usar="${c.id}" type="button">Usar</button>
   </div>`;
 }
@@ -272,11 +375,36 @@ function enlazar() {
     pintar();
   });
 
-  const pujarBtn = document.getElementById("btnPujar");  if (pujarBtn) pujarBtn.addEventListener("click", async () => {
-    const v = Number(document.getElementById("miPuja").value);
+  const leerMonto = () => {
+    const campo = document.getElementById("miPuja");
+    return campo ? Number(campo.value) : NaN;
+  };
+
+  const guardarBtn = document.getElementById("btnGuardarPuja");
+  if (guardarBtn) guardarBtn.addEventListener("click", async () => {
+    const v = leerMonto();
     if (!v) { aviso("Escribe cuánto pujas."); return; }
-    const res = await sbPujar(store, yo, v);
-    aviso(res ? "Puja guardada: " + v + " SC." : "No se pudo: revisa tu cartera o la ronda.");
+    const res = await sbGuardarPuja(store, yo, v);
+    aviso(res
+      ? `Borrador guardado: ${Math.floor(v)} SC.`
+      : `No se pudo guardar: mínimo ${SUB.minimo} SC y máximo ${S.cartera[yo]} SC.`);
+  });
+
+  const enviarBtn = document.getElementById("btnEnviarPuja");
+  if (enviarBtn) enviarBtn.addEventListener("click", async () => {
+    const v = leerMonto();
+    if (!v) { aviso("Escribe cuánto pujas."); return; }
+    const res = await sbEnviarPuja(store, yo, v);
+    aviso(res
+      ? `Puja enviada: ${Math.floor(v)} SC.`
+      : `No se pudo enviar: mínimo ${SUB.minimo} SC y máximo ${S.cartera[yo]} SC.`);
+  });
+
+  const noPujaBtn = document.getElementById("btnNoPuja");
+  if (noPujaBtn) noPujaBtn.addEventListener("click", async () => {
+    if (!confirm("¿Seguro que no pujas esta ronda? Ya no se puede cambiar.")) return;
+    const res = await sbNoPuja(store, yo);
+    aviso(res ? "No pujas esta ronda." : "No se pudo: revisa el estado de la ronda.");
   });
 
   const cambiar = document.getElementById("btnCambiar");
@@ -290,6 +418,18 @@ function enlazar() {
   if (queda) queda.addEventListener("click", async () => {
     const res = await sbCatafixia(store, yo, null);
     aviso(res ? "Te quedaste con tu regalo." : "No se pudo.");
+  });
+
+  const listoBtn = document.getElementById("btnListo");
+  if (listoBtn) listoBtn.addEventListener("click", async () => {
+    const res = await sbContinuar(store, yo);
+    aviso(res ? "Momento de las cartas." : "No se pudo: espera a que termine la pausa.");
+  });
+
+  const yaListoBtn = document.getElementById("btnYaListo");
+  if (yaListoBtn) yaListoBtn.addEventListener("click", async () => {
+    const res = await sbYaListo(store, yo);
+    aviso(res ? "Ya estás listo." : "No se pudo: revisa el estado de la ronda.");
   });
 
   document.querySelectorAll("[data-usar]").forEach(b => {
