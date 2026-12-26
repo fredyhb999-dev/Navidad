@@ -641,7 +641,7 @@ function cuerpoBusqueda(r) {
       const ya = !!(miDoc().hechos || {})["r" + r.n + "_finde"];
       return `
         <div class="step"><div class="num">1</div><div><h3>Tu objetivo</h3>
-          <p>Encuentra a tu amigo secreto sin que se dé cuenta de que lo buscas.</p></div></div>
+          <p>Encuentra a tu amigo secreto sin que NADIE se dé cuenta de que lo estás buscando.</p></div></div>
         <div class="step"><div class="num">2</div><div><h3>Haz esto</h3>
           <p class="note" style="margin-top:8px">${esc(C.locuras[r.locura] || C.locuras[0])}</p>
           <p class="micro">Frente a todos.</p></div></div>
@@ -650,7 +650,7 @@ function cuerpoBusqueda(r) {
           <p class="note" style="margin-top:8px">${esc(seña)}</p></div></div>
         <div class="step"><div class="num">4</div><div><h3>Cuando lo tengas</h3>
           <p>Toca <b>Lo encontré</b> y elige su nombre.</p></div></div>
-        ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y misión sorteada.</p>` : selectorEncontrar()}`;
+        ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y misión secreta en pareja.</p>` : selectorEncontrar()}`;
     }
     const frase = r.pregunta !== undefined && C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][1] : "";
     const ya = !!(miDoc().hechos || {})["r" + r.n + "_finde"];
@@ -662,7 +662,7 @@ function cuerpoBusqueda(r) {
         <p class="note" style="margin-top:8px">${esc(frase)}</p></div></div>
       <div class="step"><div class="num">3</div><div><h3>Cuando la escuches</h3>
         <p>Toca <b>Lo encontré</b> y elige su nombre.</p></div></div>
-      ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y misión sorteada.</p>` : selectorEncontrar()}`;
+      ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y misión secreta en pareja.</p>` : selectorEncontrar()}`;
   }
 
   if (r.modo === "locura") {
@@ -756,8 +756,7 @@ function bloqueMision() {
     </div>
     <p class="micro">En pareja con <b class="victima">${esc(companero)}</b>.</p>
     ${m.victima
-      ? `<p class="micro">Víctima: <b class="victima">${esc(m.victima)}</b>.
-         Si los descubre, ella gana el punto y ustedes no.</p>`
+      ? `<p class="micro"><b>Es secreta:</b> la víctima es <b class="victima">${esc(m.victima)}</b> y no debe darse cuenta de que es una misión. Si los descubre, ella gana el punto y ustedes no.</p>`
       : `<p class="micro">Sin víctima asignada: solo tienen que cumplirla.</p>`}
     ${soyBuscador
       ? `<div class="acciones">
@@ -1015,7 +1014,7 @@ async function buscar(nombre) {
   }, true);
 
   store.addEvento({ tipo: "busqueda", quien: yo, ronda: r.n, puntos: 1, detalle: "era " + r.amigo, partida: E.partida || 0 });
-  aviso("¡Amigo secreto encontrado! Misión sorteada.");
+  aviso("¡Amigo secreto encontrado! Ya tienen su misión secreta en pareja.");
   pintar();
 }
 

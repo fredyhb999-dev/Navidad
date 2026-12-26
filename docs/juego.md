@@ -55,6 +55,7 @@ Esta página describe cómo funcionan las rondas y los puntos. El contenido que 
 ## Misión secreta en pareja
 
 - La pareja es quien buscó y su amigo secreto. La víctima se elige al azar entre los demás invitados (si no hay nadie más, queda sin víctima).
+- La misión es secreta: la víctima no debe darse cuenta de que es una misión.
 - La misión y la víctima se sortean con el historial de `misiones` (ver [contenido.md](contenido.md)).
 - Mientras esté activa, quien buscó puede cerrarla como «Cumplida» (+1 para cada uno) o «Nos atraparon» (+1 para la víctima si la tiene). También puede cambiarla por otra misión y otra víctima; el cambio no cierra la misión ni da puntos.
 - Si la víctima descubre la misión, gana el punto ella y la pareja no gana nada.
