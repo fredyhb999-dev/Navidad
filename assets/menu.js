@@ -290,10 +290,10 @@ async function iniciar() {
     return;
   }
 
-  store.estado((est) => { E = est; datosListos.estado = true; mirarSubasta(); pintar(); });
+  store.estado((est) => { E = est; datosListos.estado = true; mirarSubasta(); expirarMisiones(store, E, MISIONES).catch(() => {}); pintar(); });
   store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarSubasta(); pintar(); });
   store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarSubasta(); pintar(); });
-  store.misiones((todas) => { MISIONES = todas || {}; });
+  store.misiones((todas) => { MISIONES = todas || {}; expirarMisiones(store, E, MISIONES).catch(() => {}); });
   store.eventos((todos) => { EVENTOS = todos || {}; });
   store.subasta((sub) => { S = sub; pintar(); });
 

@@ -25,6 +25,7 @@ Los cambios que se hacen desde la pestaña «Contenido» del panel se guardan en
 
 - En `actividades.txt`, las líneas que empiezan con `###` son encabezados o comentarios; las de `---` o `===` son separadores; las líneas en blanco se ignoran.
 - En `preguntas` y `misiones`, las dos partes van separadas por `||`. Si una línea no tiene las dos partes, el panel avisa antes de guardar y la descarta.
+- En `misiones`, las que tienen nombre que empieza con «Operación» (por ejemplo «Operación Escondite») se juegan como **misiones secretas** con víctima; las demás son **retos en pareja** públicos, sin víctima. Para agregar una misión secreta nueva, nómbrala «Operación …».
 - Al guardar desde el panel se ignoran las líneas vacías y se recortan los espacios al inicio y al final.
 - El texto exacto de cada actividad (sin contar espacios al inicio y al final) es su identidad para el historial: si se cambia una palabra, cuenta como actividad nueva.
 

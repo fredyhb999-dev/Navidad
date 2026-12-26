@@ -29,9 +29,11 @@ Esta página describe cómo funcionan las rondas y los puntos. El contenido que 
 
 | Acción | Puntos | Quién los recibe |
 |---|---|---|
-| Encontrar al amigo secreto | +1 | Quien busca |
-| Misión cumplida | +1 | Cada uno de la pareja (en el registro, +2) |
-| Misión descubierta por la víctima | +1 | La víctima |
+| Encontrar al amigo secreto | +1 | Quien busca (solo si confirma «Lo encontré» dentro de la ronda) |
+| Reto en pareja cumplido | +1 | Cada uno de la pareja (en el registro, +2) |
+| Misión secreta cumplida | +1 | Cada uno de la pareja (en el registro, +2) |
+| Misión secreta descubierta o no marcada a tiempo | +1 | La víctima |
+| Retos de ambientación | 0 | Nadie (son solo para ambientar) |
 | Reto personal cumplido | +1 | Quien lo marca |
 | Reto de grupo cumplido | +1 | Quien lo marca |
 | Cerrar la ronda de preguntas abiertas | +3 | Todos los invitados de la partida |
@@ -50,17 +52,27 @@ Esta página describe cómo funcionan las rondas y los puntos. El contenido que 
 - En las rondas de locura, el resto de invitados ve la locura y la respuesta que le toca hacer. Las respuestas se reparten sin repetir mientras alcancen; el amigo secreto recibe una distinta a la de los demás.
 - En las rondas de pregunta solo participan quien busca y su amigo secreto; el resto ve un mensaje de espera.
 - Para marcar «Lo encontré» hay que elegir el nombre y confirmar. Si el nombre no es el amigo secreto, gasta un intento; hay 2 intentos por ronda y el nombre real no se revela. Si se agotan, el selector queda deshabilitado hasta la siguiente ronda.
-- Al acertar: +1 punto, se anota el hallazgo y se sortea una misión secreta en pareja.
+- Al acertar dentro del tiempo de la ronda: +1 punto, se anota el hallazgo y se sortea la actividad en pareja. Si el tiempo termina sin confirmar «Lo encontré», no se gana el punto y no se genera nada.
 
-## Misión secreta en pareja
+## Retos y misiones en pareja
 
-- La pareja es quien buscó y su amigo secreto. La víctima se elige al azar entre los demás invitados (si no hay nadie más, queda sin víctima).
-- La misión es secreta: la víctima no debe darse cuenta de que es una misión.
-- La misión y la víctima se sortean con el historial de `misiones` (ver [contenido.md](contenido.md)).
-- Mientras esté activa, quien buscó puede cerrarla como «Cumplida» (+1 para cada uno) o «Nos atraparon» (+1 para la víctima si la tiene). También puede cambiarla por otra misión y otra víctima; el cambio no cierra la misión ni da puntos.
-- Si la víctima descubre la misión, gana el punto ella y la pareja no gana nada.
-- El panel y el mando del juego pueden cerrar la misma misión con «Cumplida» o «Atrapada»; solo la primera vez surte efecto.
-- La carta de quien no es el buscador muestra la misión y avisa que su compañero marca el resultado.
+- La pareja es quien buscó y su amigo secreto. La actividad se sortea con el historial de `misiones` (ver [contenido.md](contenido.md)).
+- Hay dos tipos según el nombre de la actividad:
+  - **Retos en pareja** (las que no empiezan con «Operación…», las 11 propuestas de la familia): son retos públicos, sin víctima y sin secreto. El que buscó pulsa «Cumplido» y cada uno gana +1 punto. Si la ronda termina sin pulsarlo, no cuenta para nadie.
+  - **Misiones secretas** (las que empiezan con «Operación…», las 7 actuales): llevan una víctima elegida al azar entre los demás invitados (si no hay nadie más, queda sin víctima). La misión es secreta: la víctima no debe darse cuenta de que es una misión.
+- En las misiones secretas, quien buscó puede cerrarla como «Cumplida» (+1 para cada uno) o «Nos atraparon» (+1 para la víctima si la tiene). También puede cambiarla por otra misión secreta y otra víctima; el cambio no cierra la misión ni da puntos.
+- Si la víctima descubre la misión, gana el punto ella y la pareja no gana nada. Si la ronda termina y no se pulsó nada, la misión se cierra como atrapada y la víctima gana el punto igual que si los hubiera descubierto.
+- Todas las actividades en pareja duran solo lo que queda de la ronda en curso: nunca pasan a la siguiente. Al terminar la ronda o la partida se cierran solas.
+- El panel y el mando del juego pueden cerrar la misma misión con «Cumplida» o «Atrapada» (en los retos, solo «Cumplido»); solo la primera vez surte efecto.
+- La carta de quien no es el buscador muestra la actividad y avisa que su compañero marca el resultado.
+
+### Retos de ambientación
+
+- En el momento en que el que busca confirma «Lo encontré», además de la actividad de la pareja se reparten retos públicos entre los demás invitados:
+  - Se forman parejas al azar y cada pareja recibe un reto distinto de las propuestas públicas (las que no empiezan con «Operación…»). Si sobra una persona, le toca el mismo reto que a una de las parejas y se suma a ella.
+  - Son solo para ambientar: no tienen víctima, no dan puntos y no se marcan desde el celular. El celular muestra el reto, con quién va y quién se suma si hay alguien solo.
+  - Duran solo lo que queda de esa ronda; al terminar la ronda desaparecen y nunca pasan a la siguiente.
+- Los retos de ambientación también gastan el historial de `misiones` para no repetirse dentro de la misma oleada. Si se acaban los retos públicos disponibles, se empiezan a repetir.
 
 ## Votaciones
 

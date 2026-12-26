@@ -43,7 +43,7 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
   - En votación: cuántos ya votaron, «Cerrar votación», «Repetir selección» y la lista de categorías.
   - En preguntas abiertas: pregunta, persona en turno, orden de turnos y aviso cuando se acaba el tiempo.
   - En ronda de castigos: castigo, persona asignada, cuenta del bloqueo de 1 minuto y quiénes ya pasaron en el ciclo.
-  - Otros paneles: puntos, misiones activas (con «Cumplida» y «Atrapada»), castigos («🎲 Sortear castigo» y «Castigo especial» a la persona elegida), campana de Alexa (guardar link y probar), QR, mando y guion completo (número, tipo, quién y asignación; la ronda actual va resaltada).
+  - Otros paneles: puntos, misiones y retos activos (en los retos públicos, «Cumplido»; en las misiones secretas, «Cumplida» y «Atrapada»), retos de ambientación de la ronda (sin puntos) y las actividades pendientes de una ronda se cierran solas al cambiarla, castigos («🎲 Sortear castigo» y «Castigo especial» a la persona elegida), campana de Alexa (guardar link y probar), QR, mando y guion completo (número, tipo, quién y asignación; la ronda actual va resaltada).
 - **Al final (`final`)**: tabla con puesto, invitado, búsquedas, misiones, atrapó, preguntas abiertas, castigos en ronda, títulos y total; títulos de la noche por votación; botones «Ir a la subasta», «Volver a jugar (conserva puntos)», «Nueva partida (borra puntos)» y «Volver al inicio sin borrar»; más los paneles de QR y tele.
 
 ### Invitados
@@ -69,7 +69,7 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 - En marcha: ronda actual y tipo, reloj (o «Votación» antes de revelar) y estado en juego o en pausa. Botones: «Pausar» / «Reanudar», «Siguiente ronda» (desactivado en rondas especiales), «+1 minuto» y «+2 minutos».
 - En rondas especiales muestra la pregunta y el turno, o el castigo y a quién le tocó, sin botón para saltarla.
 - En votación: «Cerrar votación · x de y» hasta que empieza la revelación.
-- Misiones activas con «Cumplida» y «Atrapada».
+- Misiones y retos activos: «Cumplido» en los retos públicos; «Cumplida» y «Atrapada» en las misiones secretas. Lo pendiente se cierra solo al cambiar de ronda.
 - «Castigo especial»: elegir persona y «Mandar castigo» (avisa si esa persona todavía no abre su carta).
 - «Volver a jugar · conserva puntos» y «Terminar la partida».
 - Al terminar: «Volver a jugar» y «Nueva partida (borra puntos)».
@@ -94,7 +94,8 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 - **Carta de la ronda**: expediente con número de ronda, nombre, estado en juego o en pausa, reloj (o etiqueta «Votación» antes de revelar) y aviso de ronda especial si acaba de cerrarse una. Vibra al cambiar de ronda.
   - **Búsqueda**: quien busca no ve el nombre de su amigo secreto; ve lo que debe hacer o preguntar, la seña o frase que espera, y el selector «Lo encontré» con los intentos que quedan. Lo descubre por la seña o la frase. En locura, los demás ven la locura y su respuesta. En pregunta, el amigo secreto ve la pregunta y la frase; el resto ve un mensaje de espera.
   - **Reto personal o de grupo**: el texto y el botón «Lo cumplí · +1 punto» (o «Ya lo marcaste como cumplido»). Quien entró tarde a un reto personal ve que le toca esperar a la siguiente.
-  - **Misión activa**: nombre y descripción, pareja, aviso de que es secreta y que la víctima no debe darse cuenta de que es una misión, víctima y, para quien buscó, «Cumplida», «Nos atraparon» y «Cambiar misión y víctima»; su pareja solo ve la información.
+  - **Misión o reto activo**: nombre y descripción. Si es un reto público: «Reto en pareja», pareja, aviso de que solo vale esta ronda y, para quien buscó, «Cumplido» (+1 cada uno). Si es una misión secreta: «Misión secreta en pareja», pareja, víctima, aviso de que es secreta, que la víctima no debe darse cuenta y que si no la marcan antes de que termine la ronda la víctima gana el punto; para quien buscó, «Cumplida», «Nos atraparon» y «Cambiar misión y víctima»; su pareja solo ve la información.
+  - **Reto en pareja · ambiente**: si en la ronda alguien encontró a su amigo, cada invitado restante ve el reto público que le tocó, con su compañero (y quién se suma si alguien quedó solo). Sin víctima, sin puntos y sin botón; solo vale lo que resta de la ronda.
   - **Castigo del organizador**: aviso con el último castigo recibido.
   - **Marcador corto**: puntos propios, búsquedas, misiones y un desplegable con la tabla.
   - **Votación**: una categoría a la vez, se elige a una persona (se puede votar por uno mismo), «← Anterior» y «Siguiente →», revisión de la papeleta y «Enviar mi voto» cuando no falta ninguna categoría. Después del envío ya no se cambia. Quien entró tarde a esa ronda ve que no le toca votar. Al revelarse, muestra los resultados con el mismo ritmo que la tele.

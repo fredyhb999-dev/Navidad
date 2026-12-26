@@ -10,10 +10,10 @@ La app funciona en dos modos: **real** (Firebase) y **de prueba** (`?demo=1`). L
 
 | Colección | Documento | Qué guarda |
 |---|---|---|
-| `nv_estado` | `principal` | Fase, ronda, guion, invitados, tiempos, avisos de ronda especial, QR de la tele, link de Alexa e historial `usados`. |
+| `nv_estado` | `principal` | Fase, ronda, guion, invitados, tiempos, avisos de ronda especial, QR de la tele, link de Alexa, historial `usados` y retos de ambientación de la ronda (`extras`). |
 | `nv_contenido` | `principal` | Copia editable del contenido: `{ listas, version }`. |
 | `nv_gente` | `g_<nombre normalizado>` | Ficha de cada invitado: nombre, puntos por tipo, hechos, intentos, misión activa, castigos, última señal y entrada tardía. |
-| `nv_misiones` | `p<partida>_r<ronda>_<pareja>` | Misión secreta en pareja: integrantes, víctima, misión y estado. |
+| `nv_misiones` | `p<partida>_r<ronda>_<pareja>` | Reto o misión en pareja: integrantes, actividad, si es secreta (`secreta`), víctima (solo en las «Operación…») y estado (`activa`, `lograda`, `atrapada` o `caducada`). |
 | `nv_eventos` | automático | Registro de puntos reclamados y castigos; el panel muestra los 60 más recientes de la partida. |
 | `nv_votos` | `p<partida>_r<ronda>_g_<nombre>` | Papeleta de cada invitado en cada votación. |
 | `nv_subasta` | `principal` | Estado completo de la subasta. |

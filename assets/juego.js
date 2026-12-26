@@ -446,14 +446,89 @@ function candidatosDeMisiones(contenido) {
   });
 }
 
-function sortearMision(contenido, a, b, gente, usados) {
+/* Las misiones con nombre «Operación…» son secretas y llevan víctima;
+   las demás de la lista son retos en pareja en público. */
+function esMisionSecreta(item) {
+  const nombre = Array.isArray(item) ? item[0] : item;
+  const texto = String(nombre || "").trim().toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /^operacion(?:\b|$)/.test(texto);
+}
+
+function candidatosRetoPublico(contenido) {
+  return candidatosDeMisiones(contenido).filter(c => !esMisionSecreta(c.item));
+}
+
+function misionEsSecreta(contenido, m) {
+  if (m && typeof m.secreta === "boolean") return m.secreta;
+  const item = contenido && contenido.misiones && m ? contenido.misiones[m.mision] : null;
+  return esMisionSecreta(item);
+}
+
+function sortearMision(contenido, a, b, gente, usados, opciones) {
+  const op = opciones || {};
   const otros = (gente || []).filter(x => x !== a && x !== b);
-  const sel = elegirCandidato(candidatosDeMisiones(contenido), (usados && usados.misiones) || [], { rng: Math.random });
+  let cands = candidatosDeMisiones(contenido);
+  if (op.secretas) cands = cands.filter(c => esMisionSecreta(c.item));
+  const sel = elegirCandidato(cands, (usados && usados.misiones) || [], { rng: Math.random });
+  const mision = sel ? sel.indice : 0;
+  const secreta = esMisionSecreta(contenido && contenido.misiones && contenido.misiones[mision]);
   return {
-    mision: sel ? sel.indice : 0,
-    victima: otros.length ? elegir(otros) : null,
+    mision,
+    victima: secreta && otros.length ? elegir(otros) : null,
+    secreta,
     clave: sel ? sel.clave : null
   };
+}
+
+/* Retos de ambientación para los demás invitados: parejas al azar con retos
+   públicos distintos; si sobra una persona, le toca el mismo reto que a una
+   de las parejas para que se sume a ella. */
+function repartirRetosExtra(contenido, nombres, usados, excluirClaves) {
+  const gente = barajar((nombres || []).filter(Boolean), Math.random);
+  const grupos = [];
+  const claves = [];
+  const excluidas = (excluirClaves || []).slice();
+  let hist = normalizarUsados(usados);
+  const cands = candidatosRetoPublico(contenido);
+  const parejas = [];
+  let solo = null;
+  for (let i = 0; i < gente.length; i += 2) {
+    if (i + 1 < gente.length) parejas.push([gente[i], gente[i + 1]]);
+    else solo = gente[i];
+  }
+  parejas.forEach((miembros) => {
+    const sel = elegirCandidato(cands, hist.misiones || [], { rng: Math.random, excluir: excluidas });
+    const mision = sel ? sel.indice : 0;
+    if (sel) {
+      hist = marcarEnUsados(hist, "misiones", [sel.clave]);
+      excluidas.push(sel.clave);
+      claves.push(sel.clave);
+    }
+    grupos.push({ miembros, mision });
+  });
+  if (solo) {
+    if (parejas.length) {
+      const base = grupos[Math.floor(Math.random() * grupos.length)];
+      grupos.push({ miembros: [solo], mision: base.mision });
+    } else {
+      const sel = elegirCandidato(cands, hist.misiones || [], { rng: Math.random, excluir: excluidas });
+      const mision = sel ? sel.indice : 0;
+      if (sel) claves.push(sel.clave);
+      grupos.push({ miembros: [solo], mision });
+    }
+  }
+  return { grupos, claves };
+}
+
+/* Retos de ambientación vigentes en la ronda actual. */
+function extrasVigentes(estado) {
+  const ex = estado && estado.extras;
+  if (!ex || !Array.isArray(ex.grupos)) return null;
+  if (estado.fase !== "jugando" && estado.fase !== "pausa") return null;
+  if ((ex.partida || 0) !== ((estado.partida) || 0)) return null;
+  if (ex.ronda !== estado.ronda) return null;
+  return ex;
 }
 
 function claveMision(partida, ronda, a, b) {
@@ -974,7 +1049,7 @@ async function avanzarSiToca(store, estado, quien) {
     if (esRondaDeVoto(r) && !inicioRevelado(est, r.n)) return null;
     const total = est.guion ? est.guion.rondas.length : est.rondas;
     if (est.ronda >= total) {
-      return { fase: "final", finRonda: Date.now() };
+      return { fase: "final", finRonda: Date.now(), extras: null };
     }
     nueva = est.ronda + 1;
     const nr = rondaDe(est, nueva);
@@ -983,7 +1058,8 @@ async function avanzarSiToca(store, estado, quien) {
       fase: "jugando",
       restantePausa: null,
       finRonda: Date.now() + (est.minutos || 10) * 60000,
-      usados: aplicarMarca(est.usados, nr && nr.marca)
+      usados: aplicarMarca(est.usados, nr && nr.marca),
+      extras: null
     };
   });
 
@@ -1142,7 +1218,7 @@ function estadoLobby() {
   return {
     fase: "lobby", ronda: 0, guion: null, inicio: null, finRonda: 0, campana: null,
     avisoTarde: null, ultimoCastigo: null, cierres: null, restantePausa: null,
-    teleQr: false, abierta: null, castigoRonda: null, avisoRonda: null
+    teleQr: false, abierta: null, castigoRonda: null, avisoRonda: null, extras: null
   };
 }
 
@@ -1193,14 +1269,15 @@ async function avanzarRonda(store, quien) {
     const r = rondaDe(est, est.ronda);
     if (esRondaEspecial(r)) return null;
     const total = est.guion ? est.guion.rondas.length : est.rondas;
-    if (est.ronda >= total) return { fase: "final", finRonda: 0, restantePausa: null };
+    if (est.ronda >= total) return { fase: "final", finRonda: 0, restantePausa: null, extras: null };
     nueva = est.ronda + 1;
     alexa = est.alexa;
     const nr = rondaDe(est, nueva);
     return {
       ronda: nueva, fase: "jugando", restantePausa: null,
       finRonda: Date.now() + (est.minutos || 10) * 60000,
-      usados: aplicarMarca(est.usados, nr && nr.marca)
+      usados: aplicarMarca(est.usados, nr && nr.marca),
+      extras: null
     };
   });
 
@@ -1219,7 +1296,7 @@ async function sumarMinutosRonda(store, m) {
 }
 
 async function terminarPartida(store) {
-  return store.setEstado({ fase: "final", finRonda: 0 });
+  return store.setEstado({ fase: "final", finRonda: 0, extras: null });
 }
 
 /* Empieza una partida nueva con las mismas personas y los puntos que ya tienen. */
@@ -1263,15 +1340,38 @@ async function cerrarMisionDe(store, m, estado) {
         return { nombre: quien, puntos: { ...p, mision: (p.mision || 0) + 1 } };
       }, true).catch(() => {});
     }
-    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida", partida: (estado && estado.partida) || 0 });
-  } else if (m.victima) {
+    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida", partida: m.partida || 0 });
+  } else if (m.victima && estado === "atrapada") {
     await store.txDoc(COL.gente, claveGente(m.victima), (d) => {
       const p = d.puntos || {};
       return { nombre: m.victima, puntos: { ...p, atrapado: (p.atrapado || 0) + 1 } };
     }, true).catch(() => {});
-    store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b, partida: (estado && estado.partida) || 0 });
+    store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b, partida: m.partida || 0 });
   }
   return true;
+}
+
+const _cerrandoMisiones = new Set();
+
+/* Lo que no se cerró antes de que acabara su ronda se cierra solo: si era una
+   misión con víctima, la víctima gana el punto; si era un reto, no cuenta. */
+async function expirarMisiones(store, estado, misiones) {
+  if (!store || !estado) return;
+  const partida = estado.partida || 0;
+  const enRonda = (estado.fase === "jugando" || estado.fase === "pausa") && !relojAgotado(estado);
+  const vencidas = Object.values(misiones || {}).filter(m =>
+    m && m.estado === "activa" && (m.partida || 0) === partida &&
+    !(enRonda && m.ronda === estado.ronda)
+  );
+  for (const m of vencidas) {
+    if (_cerrandoMisiones.has(m.id)) continue;
+    _cerrandoMisiones.add(m.id);
+    try {
+      await cerrarMisionDe(store, m, m.victima ? "atrapada" : "caducada");
+    } catch (e) {} finally {
+      _cerrandoMisiones.delete(m.id);
+    }
+  }
 }
 
 async function castigar(store, estado, quien, texto) {

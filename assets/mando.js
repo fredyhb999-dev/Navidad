@@ -32,6 +32,7 @@ async function iniciar() {
     reconciliarAvisoRonda(store, E);
     autoCerrarVotacion(store, E, VOTOS, GENTE);
     mirarSubasta();
+    expirarMisiones(store, E, MISIONES).catch(() => {});
     pintar();
   });
   store.contenido((doc) => {
@@ -47,7 +48,7 @@ async function iniciar() {
     mirarSubasta();
     pintar();
   });
-  store.misiones((todas) => { MISIONES = todas || {}; pintar(); });
+  store.misiones((todas) => { MISIONES = todas || {}; expirarMisiones(store, E, MISIONES).catch(() => {}); pintar(); });
   store.votos((todos) => {
     VOTOS = todos || {};
     datosListos.votos = true;
@@ -168,15 +169,18 @@ function mando() {
 
     <section class="mando-seccion">
       <h2>Misiones activas <span>${activas.length}</span></h2>
-      ${activas.length ? activas.map(m => `
+      ${activas.length ? activas.map(m => {
+        const secreta = misionEsSecreta(C, m);
+        return `
         <div class="mando-mision">
           <div class="mando-quien"><b>${esc(m.a)}</b> + <b>${esc(m.b)}</b></div>
-          <div class="micro">Víctima: ${esc(m.victima || "sin asignar")}</div>
+          <div class="micro">${secreta ? `Víctima: ${esc(m.victima || "sin asignar")}` : "Reto en pareja · sin víctima"}</div>
           <div class="mando-par">
-            <button class="mando-btn small" type="button" data-ok="${esc(m.id)}">Cumplida</button>
-            <button class="mando-btn small ghost" type="button" data-mal="${esc(m.id)}">Atrapada</button>
+            <button class="mando-btn small" type="button" data-ok="${esc(m.id)}">${secreta ? "Cumplida" : "Cumplido"}</button>
+            ${secreta ? `<button class="mando-btn small ghost" type="button" data-mal="${esc(m.id)}">Atrapada</button>` : ""}
           </div>
-        </div>`).join("") : `<p class="micro">Ninguna abierta.</p>`}
+        </div>`;
+      }).join("") : `<p class="micro">Ninguna abierta.</p>`}
     </section>
 
     <section class="mando-seccion">

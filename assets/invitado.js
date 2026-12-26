@@ -35,7 +35,10 @@ function enJuego() { return E && (E.fase === "jugando" || E.fase === "pausa"); }
 function misionMia() {
   const partida = (E && E.partida) || 0;
   return Object.values(MISIONES)
-    .filter(m => m && m.estado === "activa" && (m.partida || 0) === partida && (m.a === yo || m.b === yo))
+    .filter(m =>
+      m && m.estado === "activa" && (m.partida || 0) === partida &&
+      (m.a === yo || m.b === yo) && E && m.ronda === E.ronda
+    )
     .sort((a, b) => (b.at || 0) - (a.at || 0))[0];
 }
 
@@ -65,6 +68,7 @@ async function iniciar() {
 
   store.misiones((todas) => {
     MISIONES = todas || {};
+    expirarMisiones(store, E, MISIONES).catch(() => {});
     pintar();
   });
 
@@ -80,6 +84,7 @@ async function iniciar() {
     reconciliarAvisoRonda(store, E);
     alCambiarRonda();
     mirarCierre();
+    expirarMisiones(store, E, MISIONES).catch(() => {});
     pintar();
   });
 
@@ -285,6 +290,7 @@ function pantallaCarta() {
       <div class="round-tag">Ronda ${E.ronda} de ${n}</div>
       <h2>${esc(titulo)}</h2>
       ${cuerpo}
+      ${bloqueRetoExtra()}
       ${bloqueMision()}
       ${bloqueCastigo()}
       ${marcadorCorto()}
@@ -650,7 +656,7 @@ function cuerpoBusqueda(r) {
           <p class="note" style="margin-top:8px">${esc(seña)}</p></div></div>
         <div class="step"><div class="num">4</div><div><h3>Cuando lo tengas</h3>
           <p>Toca <b>Lo encontré</b> y elige su nombre.</p></div></div>
-        ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y misión secreta en pareja.</p>` : selectorEncontrar()}`;
+        ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y reto o misión en pareja.</p>` : selectorEncontrar()}`;
     }
     const frase = r.pregunta !== undefined && C.preguntas[r.pregunta] ? C.preguntas[r.pregunta][1] : "";
     const ya = !!(miDoc().hechos || {})["r" + r.n + "_finde"];
@@ -662,7 +668,7 @@ function cuerpoBusqueda(r) {
         <p class="note" style="margin-top:8px">${esc(frase)}</p></div></div>
       <div class="step"><div class="num">3</div><div><h3>Cuando la escuches</h3>
         <p>Toca <b>Lo encontré</b> y elige su nombre.</p></div></div>
-      ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y misión secreta en pareja.</p>` : selectorEncontrar()}`;
+      ${ya ? `<p class="hecho">Amigo secreto encontrado: +1 punto y reto o misión en pareja.</p>` : selectorEncontrar()}`;
   }
 
   if (r.modo === "locura") {
@@ -745,9 +751,24 @@ function cuerpoGrupal(r) {
 function bloqueMision() {
   const m = misionMia();
   if (!m) return "";
+  if (relojAgotado(E)) return "";
   const soyBuscador = m.a === yo;
   const companero = soyBuscador ? m.b : m.a;
   const info = C.misiones[m.mision] || ["Misión", ""];
+  const secreta = misionEsSecreta(C, m);
+  if (!secreta) {
+    return `
+      <div class="mission">
+        <div class="lab">★ Reto en pareja</div>
+        <strong>${esc(info[0])}</strong>
+        <p>${esc(info[1])}</p>
+      </div>
+      <p class="micro">En pareja con <b class="victima">${esc(companero)}</b>.</p>
+      <p class="micro"><b>Solo vale esta ronda:</b> si no lo marcan como cumplido antes de que termine, no cuenta.</p>
+      ${soyBuscador
+        ? `<div class="acciones"><button class="seal" id="misionOk" type="button">Cumplido</button></div>`
+        : `<p class="micro">Tu compañero marca el resultado desde su carta.</p>`}`;
+  }
   return `
     <div class="mission">
       <div class="lab">★ Misión secreta en pareja</div>
@@ -756,7 +777,8 @@ function bloqueMision() {
     </div>
     <p class="micro">En pareja con <b class="victima">${esc(companero)}</b>.</p>
     ${m.victima
-      ? `<p class="micro"><b>Es secreta:</b> la víctima es <b class="victima">${esc(m.victima)}</b> y no debe darse cuenta de que es una misión. Si los descubre, ella gana el punto y ustedes no.</p>`
+      ? `<p class="micro"><b>Es secreta:</b> la víctima es <b class="victima">${esc(m.victima)}</b> y no debe darse cuenta de que es una misión. Si los descubre, ella gana el punto y ustedes no.</p>
+         <p class="micro"><b>Solo vale esta ronda:</b> si no la marcan como cumplida antes de que termine, la víctima gana el punto.</p>`
       : `<p class="micro">Sin víctima asignada: solo tienen que cumplirla.</p>`}
     ${soyBuscador
       ? `<div class="acciones">
@@ -765,6 +787,39 @@ function bloqueMision() {
          </div>
          <button class="seal ghost" id="misionCambiar" type="button" style="margin-top:8px">Cambiar misión y víctima</button>`
       : `<p class="micro">Tu compañero marca el resultado desde su carta.</p>`}`;
+}
+
+/* Reto de ambientación de esta ronda: sin víctima, sin puntos y sin botón. */
+function bloqueRetoExtra() {
+  if (!enJuego() || relojAgotado(E)) return "";
+  const ex = extrasVigentes(E);
+  if (!ex) return "";
+  const g = (ex.grupos || []).find(x => x && Array.isArray(x.miembros) && x.miembros.includes(yo));
+  if (!g) return "";
+  const info = (C.misiones && C.misiones[g.mision]) || ["Reto", ""];
+  let compania = "";
+  if (g.miembros.length === 1) {
+    const pareja = (ex.grupos || []).find(o =>
+      o && o !== g && Array.isArray(o.miembros) && o.miembros.length > 1 && o.mision === g.mision
+    );
+    compania = pareja
+      ? `<p class="micro">Te toca el mismo reto que a <b class="victima">${pareja.miembros.map(esc).join(" y ")}</b>: únete a ellos.</p>`
+      : `<p class="micro">Comparte este reto con quien tenga el mismo.</p>`;
+  } else {
+    const otro = g.miembros.find(n => n !== yo) || "";
+    const solo = (ex.grupos || []).find(o =>
+      o && Array.isArray(o.miembros) && o.miembros.length === 1 && o.mision === g.mision
+    );
+    compania = `<p class="micro">En pareja con <b class="victima">${esc(otro)}</b>.${solo && solo.miembros[0] ? ` Se suma <b class="victima">${esc(solo.miembros[0])}</b>.` : ""}</p>`;
+  }
+  return `
+    <div class="mission">
+      <div class="lab">★ Reto en pareja · ambiente</div>
+      <strong>${esc(info[0])}</strong>
+      <p>${esc(info[1])}</p>
+    </div>
+    ${compania}
+    <p class="micro">Sin víctima y sin puntos: es solo para ambientar. Vale lo que resta de esta ronda.</p>`;
 }
 
 function bloqueCastigo() {
@@ -952,6 +1007,7 @@ async function buscar(nombre) {
   const r = ronda();
   if (!r || r.tipo !== "busqueda" || r.busca !== yo) return;
   if (nombre === yo) return;
+  if (relojAgotado(E)) { aviso("Se acabó el tiempo de la ronda."); pintar(); return; }
 
   if (nombre !== r.amigo) {
     let usados = 0;
@@ -993,13 +1049,22 @@ async function buscar(nombre) {
 
   let sorteo = null;
   const marco = await store.txEstado((est) => {
+    if ((est.fase !== "jugando" && est.fase !== "pausa") || est.ronda !== r.n) return null;
+    if (relojAgotado(est)) return null;
+    const gente = est.gente || nombres();
     const usados = usadosConGuion(est.usados, est.guion);
-    sorteo = sortearMision(C, yo, r.amigo, est.gente || nombres(), usados);
+    sorteo = sortearMision(C, yo, r.amigo, gente, usados);
     if (!sorteo) return null;
+    let usadosNuevo = sorteo.clave
+      ? marcarEnUsados(est.usados, "misiones", [sorteo.clave])
+      : normalizarUsados(est.usados);
+    const otros = gente.filter(n => n !== yo && n !== r.amigo);
+    const extras = repartirRetosExtra(C, otros, usadosConGuion(usadosNuevo, est.guion), sorteo.clave ? [sorteo.clave] : []);
+    if (extras.claves.length) usadosNuevo = marcarEnUsados(usadosNuevo, "misiones", extras.claves);
+    sorteo.extras = extras.grupos;
     return {
-      usados: sorteo.clave
-        ? marcarEnUsados(est.usados, "misiones", [sorteo.clave])
-        : normalizarUsados(est.usados)
+      usados: usadosNuevo,
+      extras: { partida: est.partida || 0, ronda: r.n, grupos: extras.grupos }
     };
   });
   if (!marco || !sorteo) { aviso("No se pudo sortear la misión."); pintar(); return; }
@@ -1008,13 +1073,15 @@ async function buscar(nombre) {
     if (m.estado) return null;
     return {
       ronda: r.n, a: yo, b: r.amigo, partida: E.partida || 0,
-      victima: sorteo.victima, mision: sorteo.mision,
+      victima: sorteo.victima, mision: sorteo.mision, secreta: sorteo.secreta,
       estado: "activa", at: Date.now()
     };
   }, true);
 
   store.addEvento({ tipo: "busqueda", quien: yo, ronda: r.n, puntos: 1, detalle: "era " + r.amigo, partida: E.partida || 0 });
-  aviso("¡Amigo secreto encontrado! Ya tienen su misión secreta en pareja.");
+  aviso(sorteo.secreta
+    ? "¡Amigo secreto encontrado! Ya tienen su misión secreta en pareja."
+    : "¡Amigo secreto encontrado! Ya tienen su reto en pareja.");
   pintar();
 }
 
@@ -1043,28 +1110,17 @@ async function cumplir(clase) {
 async function cerrarMision(estado) {
   const m = misionMia();
   if (!m || m.a !== yo) return;
-  const clave = claveMision(m.partida, m.ronda, m.a, m.b);
-
-  const res = await store.txDoc(COL.misiones, clave, (x) => {
-    if (x.estado !== "activa") return null;
-    return { estado, cerrada: Date.now() };
-  });
-
-  if (!res) { aviso("Esa misión ya se había cerrado."); return; }
-
+  if (relojAgotado(E)) {
+    aviso("Se acabó el tiempo de la ronda.");
+    expirarMisiones(store, E, MISIONES).catch(() => {});
+    pintar();
+    return;
+  }
+  const ok = await cerrarMisionDe(store, m, estado);
+  if (!ok) { aviso("Esa misión ya se había cerrado."); pintar(); return; }
   if (estado === "lograda") {
-    await sumarMision(m.a);
-    await sumarMision(m.b);
-    store.addEvento({ tipo: "mision", quien: m.a + " + " + m.b, ronda: m.ronda, puntos: 2, detalle: "cumplida", partida: E.partida || 0 });
-    aviso("Misión cumplida: +1 para cada uno.");
+    aviso((misionEsSecreta(C, m) ? "Misión cumplida" : "Reto cumplido") + ": +1 para cada uno.");
   } else {
-    if (m.victima) {
-      await store.txDoc(COL.gente, claveGente(m.victima), (d) => {
-        const puntos = d.puntos || {};
-        return { nombre: m.victima, puntos: { ...puntos, atrapado: (puntos.atrapado || 0) + 1 } };
-      }, true);
-      store.addEvento({ tipo: "atrapado", quien: m.victima, ronda: m.ronda, puntos: 1, detalle: m.a + " y " + m.b, partida: E.partida || 0 });
-    }
     aviso("Los atraparon. Punto para " + (m.victima || "nadie") + ".");
   }
   pintar();
@@ -1072,11 +1128,12 @@ async function cerrarMision(estado) {
 
 async function cambiarMision() {
   const m = misionMia();
-  if (!m || m.a !== yo || m.estado !== "activa") return;
+  if (!m || m.a !== yo || m.estado !== "activa" || !misionEsSecreta(C, m)) return;
+  if (relojAgotado(E)) { aviso("Se acabó el tiempo de la ronda."); pintar(); return; }
   let sorteo = null;
   const marco = await store.txEstado((est) => {
     const usados = usadosConGuion(est.usados, est.guion);
-    sorteo = sortearMision(C, m.a, m.b, est.gente || nombres(), usados);
+    sorteo = sortearMision(C, m.a, m.b, est.gente || nombres(), usados, { secretas: true });
     if (!sorteo) return null;
     return {
       usados: sorteo.clave
@@ -1087,18 +1144,13 @@ async function cambiarMision() {
   if (!marco || !sorteo) { aviso("No se pudo cambiar la misión."); return; }
   const clave = claveMision(m.partida, m.ronda, m.a, m.b);
   const res = await store.txDoc(COL.misiones, clave, (x) =>
-    x.estado === "activa" ? { mision: sorteo.mision, victima: sorteo.victima, cambio: Date.now() } : null
+    x.estado === "activa"
+      ? { mision: sorteo.mision, victima: sorteo.victima, secreta: true, cambio: Date.now() }
+      : null
   );
   if (!res) { aviso("Esa misión ya se cerró."); return; }
   aviso("Misión y víctima nuevas.");
   pintar();
-}
-
-async function sumarMision(nombre) {
-  await store.txDoc(COL.gente, claveGente(nombre), (d) => {
-    const puntos = d.puntos || {};
-    return { nombre, puntos: { ...puntos, mision: (puntos.mision || 0) + 1 } };
-  }, true);
 }
 
 /* ---------- acciones de votación ---------- */

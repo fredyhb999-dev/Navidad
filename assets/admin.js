@@ -58,6 +58,7 @@ async function iniciar() {
     reconciliarAvisoRonda(store, E);
     mirarCierreAdmin();
     mirarSubasta();
+    expirarMisiones(store, E, MISIONES).catch(() => {});
     pintar();
   });
   store.contenido((doc) => {
@@ -67,7 +68,7 @@ async function iniciar() {
     pintar();
   });
   store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarCierreAdmin(); mirarSubasta(); pintar(); });
-  store.misiones((todas) => { MISIONES = todas || {}; pintar(); });
+  store.misiones((todas) => { MISIONES = todas || {}; expirarMisiones(store, E, MISIONES).catch(() => {}); pintar(); });
   store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarCierreAdmin(); mirarSubasta(); pintar(); });
   store.eventos((todos) => {
     EVENTOS = todos || {};
@@ -348,19 +349,30 @@ function panelGentePuntos() {
 function panelMisiones() {
   const partida = (E && E.partida) || 0;
   const activas = Object.values(MISIONES).filter(m => m.estado === "activa" && (m.partida || 0) === partida);
+  const ex = extrasVigentes(E);
+  const extras = (ex && ex.grupos) || [];
   return `
     <section class="panel">
       <h2>Misiones activas <span>${activas.length}</span></h2>
-      ${activas.length ? activas.map(m => `
+      ${activas.length ? activas.map(m => {
+        const secreta = misionEsSecreta(C, m);
+        return `
         <div class="mision-item">
-          <div class="quien"><b>${esc(m.a)}</b> + <b>${esc(m.b)}</b> → víctima <b>${esc(m.victima || "sin asignar")}</b></div>
+          <div class="quien"><b>${esc(m.a)}</b> + <b>${esc(m.b)}</b> → ${secreta
+            ? `víctima <b>${esc(m.victima || "sin asignar")}</b>`
+            : "reto en pareja <b>sin víctima</b>"}</div>
           <strong>${esc((C.misiones[m.mision] || ["Misión"])[0])}</strong>
           <div class="controls" style="margin:8px 0 0">
-            <button class="btn small" data-mision-ok="${m.id}">Cumplida</button>
-            <button class="btn small line" data-mision-mal="${m.id}">Atrapada</button>
+            <button class="btn small" data-mision-ok="${m.id}">${secreta ? "Cumplida" : "Cumplido"}</button>
+            ${secreta ? `<button class="btn small line" data-mision-mal="${m.id}">Atrapada</button>` : ""}
           </div>
-        </div>`).join("")
+        </div>`;
+      }).join("")
       : `<p class="micro">No hay misiones abiertas. Se crean solas cuando alguien encuentra a su amigo.</p>`}
+      ${extras.length ? `<p class="micro" style="margin-top:10px"><b>Retos de ambientación de la ronda (sin puntos):</b> ${extras.map(g => {
+        const titulo = (C.misiones && C.misiones[g.mision] && C.misiones[g.mision][0]) || "Reto";
+        return `${esc((g.miembros || []).join(" + "))}: ${esc(titulo)}`;
+      }).join(" · ")}</p>` : ""}
     </section>`;
 }
 
@@ -1019,7 +1031,7 @@ async function retroceder() {
       fase: "jugando",
       restantePausa: null,
       finRonda: Date.now() + (est.minutos || 10) * 60000,
-      abierta: null, castigoRonda: null, avisoRonda: null,
+      abierta: null, castigoRonda: null, avisoRonda: null, extras: null,
       usados: aplicarMarca(est.usados, nr && nr.marca)
     };
   });
