@@ -15,12 +15,25 @@ Están en `SUB` (`assets/subasta-datos.js`):
 | `pausaCatafixiaMs` | 60000 | Pausa fija tras cambiar por una caja de catafixia (1 minuto) |
 | `accionesMs` | 300000 | Tiempo de las acciones en vivo (5 minutos) |
 | `esperaMs` | 120000 | Tiempo entre rondas antes de la siguiente puja (2 minutos) |
+| `inicioMs` | 120000 | Tiempo desde que llegan todos a la puja hasta que empieza sola la primera (2 minutos) |
 
 ## Arranque
 
-- `sbAsegurar()` (en `assets/subasta-comun.js`) crea la subasta sola cuando el estado queda en `fase: "final"` y hay invitados. Se llama desde el menú, el panel, los dos mandos y la consola de la subasta (no desde la tele).
+- `sbAsegurar()` (en `assets/subasta-comun.js`) crea la subasta sola cuando el estado queda en `fase: "final"` y hay invitados. Se llama desde el menú, el panel, los dos mandos, la consola de la subasta, `invertir.html` y, como respaldo, `puja.html` (no desde la tele).
+- El menú, el panel, los mandos y la consola ya tienen cargados los invitados y los votos. `invertir.html` y `puja.html` solo leen los votos (y la lista de invitados `puja.html`) una vez y solo si al terminar la partida la subasta todavía no existe; si ya existe, no leen nada extra.
 - Una subasta solo vale si su `version` es la actual y su `partida` coincide con la de la partida actual (`sbVigente`). Si no, se arma una subasta nueva.
-- «Reiniciar subasta» (en la consola y en el mando) vuelve a repartir carteras, lotes, cajas y cartas desde cero, con los puntos que haya en ese momento.
+- «Reiniciar subasta» (en la consola y en el mando) vuelve a repartir carteras, lotes, cajas y cartas desde cero, con los puntos que haya en ese momento. Si se reinicia en el lobby, los invitados vuelven a registrar su llegada en la nueva subasta.
+
+## Llegadas y comienzo de la primera puja
+
+- Las llegadas se guardan en un documento aparte de la subasta (`nv_subasta/llegadas`), con la lista de quién llegó, para qué subasta (`inicio`) y la hora fijada para el arranque. Así los celulares de los invitados no reciben los avisos de llegada de los demás.
+- Cada invitado, al estar en `puja.html` en `lobby` y con su nombre elegido, escribe una sola vez su nombre ahí. No hay latidos ni caducidad: si cierra la puja después de llegar, sigue contando. Si se reinicia la subasta en el lobby, vuelve a registrarse en la nueva.
+- Solo la tele, la consola y el mando leen ese documento. Los celulares de los invitados no lo leen; solo ven «La primera puja está por comenzar».
+- «Comenzar la primera puja» (consola y mando) está desactivado hasta que llegaron todos los invitados de la subasta.
+- Cuando llega el último, la tele, la consola o el mando fijan la hora de inicio en `inicioMs` (2 minutos). Al vencer, la primera puja se abre sola (ronda 1, primer lote de la cola), una sola vez.
+- La tele muestra cuántos llegaron, quiénes faltan y la cuenta atrás de 2 minutos. La consola y el mando muestran cuántos llegaron y quiénes faltan, sin números de la cuenta atrás.
+- «Empezar sin los que faltan» (emergencia en consola y mando, en `lobby`) abre la primera puja al momento aunque no hayan llegado todos.
+- Si se reinicia la subasta en el lobby, las llegadas y la hora de la subasta anterior dejan de contar; se limpian al fijar la hora nueva.
 
 ## Carteras y puntos
 
@@ -42,7 +55,7 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 | Fase | Qué pasa |
 |---|---|
-| `lobby` | Los invitados entran y ven su cartera. Todavía no se puja. El organizador pulsa «Comenzar la primera puja». |
+| `lobby` | Los invitados entran, ven su cartera y registran su llegada. Cuando llegan todos se fija la hora: la primera puja empieza sola 2 minutos después. «Comenzar la primera puja» se activa al estar todos y la adelanta. |
 | `puja` | El lote actual está en juego y las pujas están abiertas. Se cierra sola cuando ya decidieron todos los habilitados, o con la emergencia «Cerrar puja». |
 | `revelada` | El ganador ya pagó y tiene el lote cerrado. Solo él decide su catafixia en su celular. Emergencia: «Que se quede con su regalo». |
 | `abierta` | El ganador ya decidió y el regalo se abre. Si cambió por una caja hay una pausa fija de 1 minuto antes de habilitar «Listo para continuar»; si se quedó con su lote, se habilita al momento. Emergencias: «Dar por listo» y «Saltar espera» (solo con la pausa activa). |
@@ -123,8 +136,8 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 - Los relojes se ven solo en la tele: 1 minuto de pausa de catafixia (`abierta`), 5 minutos de acciones en vivo (`acciones`) y 2 minutos entre rondas (`espera`).
 - En el celular el ganador ve su botón «Listo para continuar» bloqueado sin reloj. Los celulares, la consola y el mando no muestran números de espera; en `espera` dicen «La siguiente puja está por comenzar».
-- La primera puja la arranca el organizador con «Comenzar la primera puja»; las siguientes empiezan solas al llegar a cero.
-- Las fechas límite viven en el estado de la subasta (`pausaCatafixiaHasta`, `accionesHasta`, `esperaHasta`). Cualquier pantalla abierta llama a `sbAutoSiToca` y, si toca, `sbAuto` aplica la transición vencida una sola vez mediante una transacción.
+- La primera puja empieza sola 2 minutos después de que llegue el último invitado a la puja (ver «Llegadas y comienzo de la primera puja»); «Comenzar la primera puja» la adelanta. Las siguientes empiezan solas al llegar a cero.
+- Las fechas límite viven en el estado de la subasta (`pausaCatafixiaHasta`, `accionesHasta`, `esperaHasta`) o, para la primera puja, en el documento de llegadas (`hastaInicio` y `hasta`). Cualquier pantalla abierta llama a `sbAutoSiToca` y, si toca, `sbAuto` aplica la transición vencida una sola vez mediante una transacción. La tele, la consola y el mando llaman además a `sbRevisarInicio`, que fija la hora de inicio cuando están todos y abre la primera puja cuando vence.
 - «Saltar espera» (emergencia): en `acciones` termina los 5 minutos y sigue (a `espera`, o a `final` si hay terminación pendiente); en `espera` empieza ya la siguiente puja (o reparte si hubiera terminación pendiente); en `abierta` con pausa activa solo quita la pausa.
 
 ## Terminar subasta y reparto final
@@ -141,6 +154,7 @@ En el proceso normal el organizador solo necesita «Comenzar la primera puja», 
 
 | Emergencia | Cuándo aparece | Qué hace |
 |---|---|---|
+| Empezar sin los que faltan | `lobby` | Abre la primera puja al momento aunque no hayan llegado todos. |
 | Cerrar puja | `puja` | Cierra las pujas con lo enviado. |
 | Que se quede con su regalo | `revelada` | Decide por el ganador que se queda con su lote. |
 | Dar por listo | `abierta` | Da por listo al ganador y empieza el momento de las cartas. |

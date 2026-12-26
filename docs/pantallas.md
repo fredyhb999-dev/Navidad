@@ -108,15 +108,18 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 - **Mercado**: precio del punto en SnowCoins, gráfica animada y porcentaje de cambio. La gráfica es decorativa: oscila alrededor de la tasa fija y el texto recuerda que el tipo de cambio garantizado es 258 SC por punto.
 - **Tu posición**: puntos de la partida y SnowCoins. Si la subasta ya está preparada, muestra la cartera de la subasta; si no, calcula `puntos × 258`.
 - **Vender**: animación y recibo «Vendiste X puntos / N SnowCoins» con «Aceptar», que lleva a `puja.html`. No modifica la cartera.
+- Al terminar la partida arma la subasta si todavía no existe (lee los votos una sola vez; si ya existe, no lee nada extra).
 - Si la subasta ya salió del inicio (`lobby`) y es de la partida actual, redirige sola a `puja.html`.
 
 ## puja.html
 
-- Si la subasta no está lista o no es de la partida actual, muestra «Un momento». Si el teléfono no tiene un nombre válido de la subasta, pide elegir nombre.
+- Si la subasta no está lista o no es de la partida actual, muestra «Un momento»; si al terminar la partida nadie la armó, esta pantalla la arma leyendo una sola vez invitados y votos.
+- Si el teléfono no tiene un nombre válido de la subasta, pide elegir nombre.
+- En `lobby`, al tener su nombre elegido, registra su llegada una sola vez (sin leer nada); así la tele, la consola y el mando saben quién ya está en la puja.
 - Arriba: nombre, SnowCoins, cuántos regalos y cuántas cartas tiene.
 - **Aviso de última ronda** si hay terminación pendiente: «Última ronda. La subasta termina al completar esta ronda.».
 - **Por fase**:
-  - `lobby`: «Ya estás dentro» con los puntos convertidos a SnowCoins.
+  - `lobby`: «Ya estás dentro» con los puntos convertidos a SnowCoins y «La primera puja está por comenzar.».
   - `puja`: ronda, lote, pista y «x de y ya enviaron» (pujas enviadas y «No puja» de los habilitados). Campo para la puja (mínimo 100 SC, máximo la cartera) con «Enviar puja», «Guardar puja» y «No puja». «Guardar puja» deja un borrador que se puede cambiar; «Enviar puja» y «No puja» cierran la decisión y ya no se cambian. Avisa si no puede pujar por Pereza o por tener menos de 100 SC.
   - `revelada`: los demás ven quién ganó y por cuánto. El ganador elige una caja y «Catafixia», o «Me quedo con mi regalo». Si ya no quedan cajas, solo puede quedarse con su regalo.
   - `abierta`: el dueño ve qué le tocó y «Listo para continuar»; el botón aparece bloqueado, sin reloj, durante la pausa de 1 minuto si cambió por una caja. Los demás ven quién abrió su regalo.
@@ -133,9 +136,9 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 
 - Si no hay subasta válida: «La subasta se arma sola» con las direcciones de celulares y tele.
 - Con subasta: fase, ronda, jugadores, tasa y aviso «Última ronda» si hay terminación pendiente. Paneles:
-  - **Estado**: lote actual, pista y lo que corresponde a la fase: en `puja`, pujas enviadas de habilitados; en `revelada`, ganador y monto; en `abierta`, qué se abrió y si la pausa de catafixia sigue en curso; en `cartas`, cuántos ya están listos, quiénes faltan y la lista de eventos de la ronda; en `acciones`, la lista de eventos; en `espera`, que la siguiente puja está por comenzar. Si la puja quedó desierta, lo avisa.
-  - **Control**: botones normales según la fase: «Comenzar la primera puja» en `lobby` y «Terminar subasta» (con confirmación) desde la primera puja; en `espera` termina al momento y en las demás fases marca la última ronda. Con terminación pendiente se muestra desactivado como «Terminación pendiente · última ronda».
-  - **Controles de emergencia**: «Cerrar puja» (`puja`), «Que se quede con su regalo» (`revelada`), «Dar por listo» (`abierta`), «Saltar espera» (`abierta` con pausa activa, `acciones` o `espera`), «Cerrar el momento de las cartas» (`cartas`) y «Reiniciar subasta» (siempre en la consola).
+  - **Estado**: lote actual, pista y lo que corresponde a la fase: en `lobby`, cuántos ya están en la puja, quiénes faltan por llegar y si ya están todos; en `puja`, pujas enviadas de habilitados; en `revelada`, ganador y monto; en `abierta`, qué se abrió y si la pausa de catafixia sigue en curso; en `cartas`, cuántos ya están listos, quiénes faltan y la lista de eventos de la ronda; en `acciones`, la lista de eventos; en `espera`, que la siguiente puja está por comenzar. Si la puja quedó desierta, lo avisa.
+  - **Control**: botones normales según la fase: «Comenzar la primera puja» en `lobby`, desactivado hasta que llegaron todos, y «Terminar subasta» (con confirmación) desde la primera puja; en `espera` termina al momento y en las demás fases marca la última ronda. Con terminación pendiente se muestra desactivado como «Terminación pendiente · última ronda». Ya con todos en la puja, «Comenzar la primera puja» adelanta el inicio; si no se pulsa, la primera puja empieza sola a los 2 minutos.
+  - **Controles de emergencia**: «Empezar sin los que faltan» (`lobby`), «Cerrar puja» (`puja`), «Que se quede con su regalo» (`revelada`), «Dar por listo» (`abierta`), «Saltar espera» (`abierta` con pausa activa, `acciones` o `espera`), «Cerrar el momento de las cartas» (`cartas`) y «Reiniciar subasta» (siempre en la consola).
   - **Carteras**: invitado, SnowCoins, regalos y cartas activas.
   - **Cartas secretas**: tabla de cartas (dueño, carta, tipo y estado: disponible, para la ronda N, usada o usada sin efecto). Bloque **Ejecutar carta** (emergencia, solo en `abierta` o `cartas`): elegir una carta disponible (ronda ≤ actual) y un objetivo o automático (dos objetivos en Lujuria) y «Ejecutar»; si no se puede aplicar queda «Sin efecto». Bloque **Enviar carta**: formulario para enviar una carta nueva en secreto a un jugador (no ofrece Vale), en cualquier fase menos `final`.
   - **Los regalos**: todos los lotes y cajas con tipo, dueño y contenido o «cerrado».
@@ -144,7 +147,7 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 ### Tele de la subasta (`subasta.html?tv=1`)
 
 - Sin subasta válida: «La subasta está por comenzar».
-- `lobby`: QR y «Escanéenlo y empiecen» (lleva a `invertir.html`, con `demo=1` en modo de prueba).
+- `lobby`: QR y «Escanéenlo y empiecen» (lleva a `invertir.html`, con `demo=1` en modo de prueba), cuántos ya están en la puja de los invitados, quiénes faltan por llegar y, ya con todos, la cuenta atrás de 2 minutos para que empiece sola la primera puja.
 - `puja`: ronda, lote, pista y «x de y ya enviaron».
 - `revelada`: ganador y monto.
 - `abierta`: dueño, qué le tocó y, durante la pausa de catafixia, la cuenta atrás de 1 minuto; después, que espera a que pulse «Listo para continuar».
@@ -158,9 +161,9 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 ## mando-subasta.html
 
 - Si no hay subasta válida: mensaje de que se arma sola al terminar el juego.
-- Estado con fase, ronda y detalle (sin relojes): en `puja`, lote y «x de y ya enviaron»; en `cartas`, cuántos ya están listos; en `espera`, «La siguiente puja está por comenzar»; con terminación pendiente, aviso de «Última ronda».
-- Botones normales: «Comenzar la primera puja» (`lobby`), «Terminar subasta» (con confirmación; no en `lobby`, desactivado como «Terminación pendiente · última ronda» si ya está marcada) y el bloque **Enviar carta** (siempre visible menos en `final`).
-- **Controles de emergencia**, separados en su propio bloque: «Cerrar puja», «Que se quede con su regalo», «Dar por listo», «Saltar espera», «Cerrar el momento de las cartas» y «Reiniciar subasta» según la fase.
+- Estado con fase, ronda y detalle (sin relojes): en `lobby`, «En la puja: x de y ya están» y, cuando ya están todos, «Ya están todos · la primera puja está por comenzar»; en `puja`, lote y «x de y ya enviaron»; en `cartas`, cuántos ya están listos; en `espera`, «La siguiente puja está por comenzar»; con terminación pendiente, aviso de «Última ronda».
+- Botones normales: «Comenzar la primera puja» (`lobby`, desactivado hasta que llegaron todos; ya con todos, adelanta el inicio y si no se pulsa la primera puja empieza sola a los 2 minutos), «Terminar subasta» (con confirmación; no en `lobby`, desactivado como «Terminación pendiente · última ronda» si ya está marcada) y el bloque **Enviar carta** (siempre visible menos en `final`). En `lobby` indica quiénes faltan por llegar.
+- **Controles de emergencia**, separados en su propio bloque: «Empezar sin los que faltan» (`lobby`), «Cerrar puja», «Que se quede con su regalo», «Dar por listo», «Saltar espera», «Cerrar el momento de las cartas» y «Reiniciar subasta» según la fase.
 - **Ejecutar carta** (emergencia, bloque aparte): elegir una carta disponible (ronda ≤ actual), ver su texto y objetivo(s), y «Ejecutar carta» solo en `abierta` o `cartas`; avisa de que si no se puede aplicar queda «Sin efecto». Las cartas de rondas futuras no se muestran.
 - Muestra las carteras.
 - Al terminar: «Subasta terminada» y «Nueva partida (borra puntos)».

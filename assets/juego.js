@@ -1131,7 +1131,8 @@ async function limpiarVestigios(store, estado, gente, misiones, votos, eventos) 
     ...Object.keys(gente || {}).filter(id => !enLista.has(id)).map(id =>
       store.borrarDoc(COL.gente, id).catch(() => {})
     ),
-    store.borrarDoc(COL.subasta, "principal").catch(() => {})
+    store.borrarDoc(COL.subasta, "principal").catch(() => {}),
+    store.borrarDoc(COL.subasta, "llegadas").catch(() => {})
   ]);
 }
 

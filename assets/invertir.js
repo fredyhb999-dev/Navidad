@@ -11,6 +11,8 @@ let vendido = false;
 let sinEstado = false;
 let ultimoHtml = "";
 let detenerGrafica = null;
+let genteLista = false;
+let armandoPara = null;
 
 const app = () => document.getElementById("app");
 const esDemo = new URLSearchParams(location.search).get("demo") === "1";
@@ -366,11 +368,12 @@ async function iniciar() {
 
   yo = localStorage.getItem("nv_yo") || null;
 
-  store.estado((est) => { E = est; mirarRedireccion(); pintar(); });
-  store.gente((todos) => { GENTE = todos || {}; pintar(); });
+  store.estado((est) => { E = est; mirarRedireccion(); talVezArmar(); pintar(); });
+  store.gente((todos) => { GENTE = todos || {}; genteLista = true; talVezArmar(); pintar(); });
   store.subasta((sub) => {
     S = sub;
     mirarRedireccion();
+    talVezArmar();
     pintar();
   });
 
@@ -387,6 +390,21 @@ function mirarRedireccion() {
   if (!E || !S || !S.fase || S.fase === "lobby") return;
   if (!sbVigente(S, E)) return;
   location.replace(enlace("puja.html"));
+}
+
+/* Al terminar la partida, la subasta se arma sola. Si otra pantalla no la armó,
+   esta lee los votos una sola vez para calcular los títulos de la noche. */
+function talVezArmar() {
+  if (!store || !E || E.fase !== "final" || !genteLista) return;
+  const lista = nombres();
+  if (!lista.length) return;
+  if (S && sbVigente(S, E)) return;
+  const marca = [E.partida || 0, lista.length].join(":");
+  if (armandoPara === marca) return;
+  armandoPara = marca;
+  store.leerVotos()
+    .then((votos) => sbAsegurar(store, E, GENTE, votos || {}))
+    .catch(() => { if (armandoPara === marca) armandoPara = null; });
 }
 
 iniciar();

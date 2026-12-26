@@ -29,7 +29,7 @@ const COL = {
 function crearStoreDemo() {
   const P = "nv_demo:";
   const canal = "BroadcastChannel" in window ? new BroadcastChannel("nv_demo") : null;
-  const oyentes = { estado: [], contenido: [], gente: [], misiones: [], eventos: [], votos: [], subasta: [] };
+  const oyentes = { estado: [], contenido: [], gente: [], misiones: [], eventos: [], votos: [], subasta: [], llegadas: [] };
 
   const leer = (k, porDefecto) => {
     try {
@@ -57,7 +57,8 @@ function crearStoreDemo() {
     misiones: () => leer("misiones", {}),
     eventos: () => leerEventos(),
     votos: () => leer("votos", {}),
-    subasta: () => (leer("subasta", {}) || {}).principal || null
+    subasta: () => (leer("subasta", {}) || {}).principal || null,
+    llegadas: () => (leer("subasta", {}) || {}).llegadas || null
   }[tipo])();
   const escribir = (k, v) => {
     localStorage.setItem(P + k, JSON.stringify(v));
@@ -65,14 +66,19 @@ function crearStoreDemo() {
     emitir(k);
   };
   const emitir = (k) => {
+    if (k === "subasta") {
+      const todo = leer("subasta", {}) || {};
+      oyentes.subasta.forEach(cb => cb(todo.principal || null));
+      oyentes.llegadas.forEach(cb => cb(todo.llegadas || null));
+      return;
+    }
     const mapa = {
       estado: ["estado", leer("estado", null)],
       contenido: ["contenido", leer("contenido", null)],
       gente: ["gente", leer("gente", {})],
       misiones: ["misiones", leer("misiones", {})],
       eventos: ["eventos", leerEventos()],
-      votos: ["votos", leer("votos", {})],
-      subasta: ["subasta", (leer("subasta", {}) || {}).principal || null]
+      votos: ["votos", leer("votos", {})]
     }[k];
     if (mapa) oyentes[mapa[0]].forEach(cb => cb(mapa[1]));
   };
@@ -130,6 +136,21 @@ function crearStoreDemo() {
     eventos: (cb) => suscribir("eventos", cb),
     votos: (cb) => suscribir("votos", cb),
     subasta: (cb) => suscribir("subasta", cb),
+    llegadas: (cb) => suscribir("llegadas", cb),
+
+    async leerGente() { return { ...leer("gente", {}) }; },
+    async leerVotos() { return { ...leer("votos", {}) }; },
+
+    /* Marca la llegada sin leer antes: solo agrega el nombre si no estaba. */
+    async marcarLlegada(nombre, inicio) {
+      const todo = leer("subasta", {}) || {};
+      const actual = todo.llegadas || {};
+      const lista = Array.isArray(actual.lista) ? actual.lista.slice() : [];
+      if (lista.some(x => x && x.n === nombre && x.i === inicio)) return;
+      lista.push({ n: nombre, i: inicio });
+      todo.llegadas = { ...actual, lista };
+      escribir("subasta", todo);
+    },
 
     async setEstado(patch) {
       const actual = leer("estado", {});
@@ -203,6 +224,12 @@ function crearStoreFire() {
       (e) => console.warn("Sin permiso para leer " + nombre + "/" + id, e.code)
     );
 
+  const leerColUnaVez = (nombre) => db.collection(nombre).get().then((snap) => {
+    const datos = {};
+    snap.forEach((d) => { datos[d.id] = { id: d.id, ...d.data() }; });
+    return datos;
+  });
+
   return {
     modo: "firestore",
     async probar() {
@@ -216,6 +243,17 @@ function crearStoreFire() {
     eventos: leerCol(COL.eventos),
     votos: leerCol(COL.votos),
     subasta: objDoc(COL.subasta, "principal"),
+    llegadas: objDoc(COL.subasta, "llegadas"),
+
+    leerGente: () => leerColUnaVez(COL.gente),
+    leerVotos: () => leerColUnaVez(COL.votos),
+
+    marcarLlegada(nombre, inicio) {
+      return db.collection(COL.subasta).doc("llegadas").set(
+        { lista: firebase.firestore.FieldValue.arrayUnion({ n: nombre, i: inicio }) },
+        { merge: true }
+      );
+    },
 
     setEstado(patch) {
       return db.collection(COL.estado).doc("principal").set(patch, { merge: true });

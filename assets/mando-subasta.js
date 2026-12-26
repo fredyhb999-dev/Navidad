@@ -5,6 +5,7 @@
 let store = null;
 let S = null;
 let E = null;
+let LLEG = null;
 let GENTE = {};
 let MISIONES = {};
 let VOTOS = {};
@@ -31,6 +32,7 @@ async function iniciar() {
   }
 
   store.subasta((sub) => { S = sub; pintar(); });
+  store.llegadas((l) => { LLEG = l || null; pintar(); });
   store.estado((est) => { E = est; datosListos.estado = true; mirarSubasta(); pintar(); });
   store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarSubasta(); pintar(); });
   store.misiones((todas) => { MISIONES = todas || {}; });
@@ -42,6 +44,7 @@ async function iniciar() {
   setInterval(() => {
     if (!store) return;
     if (S) sbAutoSiToca(store, S).catch(() => {});
+    sbRevisarInicio(store, E, S, LLEG).catch(() => {});
     pintar();
   }, 500);
 }
@@ -91,7 +94,12 @@ function pantallaPreparar() {
 function textoEstado() {
   const f = S.fase;
   const lote = S.loteActual ? S.lotes[S.loteActual] : null;
-  if (f === "lobby") return "Listos para la primera puja";
+  if (f === "lobby") {
+    const total = sbNombres(S).length;
+    const faltan = sbFaltanLlegar(LLEG, S);
+    if (faltan.length) return `En la puja: ${total - faltan.length} de ${total} ya están`;
+    return "Ya están todos · la primera puja está por comenzar";
+  }
   if (f === "puja") {
     const total = sbHabilitados(S).length;
     return `${lote ? lote.nombre : "Lote"} · ${sbEnviados(S)} de ${total} ya enviaron`;
@@ -118,7 +126,13 @@ function mando() {
 
   let botones = "";
   if (f === "lobby") {
-    botones = `<button class="mando-btn wide gold" id="btnIniciar" type="button">Comenzar la primera puja</button>`;
+    const faltan = sbFaltanLlegar(LLEG, S);
+    const todos = !faltan.length;
+    const nota = todos
+      ? "Ya están todos. Puedes adelantar el inicio con «Comenzar la primera puja»; si no, la primera puja empieza sola."
+      : `Faltan por llegar: ${esc(faltan.join(", "))}. El botón se activa cuando lleguen todos.`;
+    botones = `<button class="mando-btn wide gold" id="btnIniciar" type="button" ${todos ? "" : "disabled"}>Comenzar la primera puja</button>
+      <p class="micro">${nota}</p>`;
   } else {
     botones = `<button class="mando-btn wide danger" id="btnTerminar" type="button" ${pendiente ? "disabled" : ""}>${pendiente ? "Terminación pendiente · última ronda" : "Terminar subasta"}</button>`;
     const nota = f === "espera"
@@ -166,6 +180,7 @@ function bloqueEmergencia() {
   const f = S.fase;
   const botones = [];
 
+  if (f === "lobby") botones.push(`<button class="mando-btn" id="btnEmpezarSin" type="button">Empezar sin los que faltan</button>`);
   if (f === "puja") botones.push(`<button class="mando-btn" id="btnCerrar" type="button">Cerrar puja</button>`);
   if (f === "revelada") botones.push(`<button class="mando-btn" id="btnQueda" type="button">Que se quede con su regalo</button>`);
   if (f === "abierta") {
@@ -269,6 +284,12 @@ async function preparar() {
 function enlazar() {
   const iniciarBtn = document.getElementById("btnIniciar");
   if (iniciarBtn) iniciarBtn.addEventListener("click", () => accion(() => sbIniciarRonda(store), "Primera puja abierta."));
+
+  const empezarSin = document.getElementById("btnEmpezarSin");
+  if (empezarSin) empezarSin.addEventListener("click", () => {
+    if (!confirm("¿Empezar la primera puja sin los que faltan?")) return;
+    accion(() => sbIniciarRonda(store), "Primera puja abierta.");
+  });
 
   const terminar = document.getElementById("btnTerminar");
   if (terminar) terminar.addEventListener("click", confirmarTerminar);

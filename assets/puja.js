@@ -8,6 +8,10 @@ let E = null;
 let yo = null;
 let ultimoHtml = "";
 let cartasAbiertas = false;
+let registradaEn = null;
+let registroReintento = 0;
+let armandoPara = null;
+let armadoReintento = 0;
 
 const app = () => document.getElementById("app");
 
@@ -18,8 +22,8 @@ async function iniciar() {
     return;
   }
 
-  store.subasta((sub) => { S = sub; pintar(); });
-  store.estado((est) => { E = est; pintar(); });
+  store.subasta((sub) => { S = sub; talVezRegistrar(); talVezArmar(); pintar(); });
+  store.estado((est) => { E = est; talVezRegistrar(); talVezArmar(); pintar(); });
 
   yo = localStorage.getItem("nv_yo") || null;
   app().addEventListener("focusout", () => setTimeout(pintar, 0));
@@ -27,8 +31,43 @@ async function iniciar() {
   setInterval(() => {
     if (!store) return;
     if (S) sbAutoSiToca(store, S).catch(() => {});
+    talVezRegistrar();
+    talVezArmar();
     pintar();
   }, 500);
+}
+
+/* Cada invitado avisa una sola vez en la subasta que ya llegó a la puja. */
+function talVezRegistrar() {
+  if (!store || !yo || !S || !E || !sbVigente(S, E) || S.fase !== "lobby") return;
+  if (!(yo in (S.cartera || {})) || !S.inicio) return;
+  const inicio = S.inicio;
+  if (registradaEn === inicio || Date.now() < registroReintento) return;
+  registradaEn = inicio;
+  store.marcarLlegada(yo, inicio).catch(() => {
+    if (registradaEn !== inicio) return;
+    registradaEn = null;
+    registroReintento = Date.now() + 3000;
+  });
+}
+
+/* Respaldo: si al terminar la partida nadie armó la subasta, esta pantalla la arma
+   leyendo una sola vez las fichas y los votos. */
+function talVezArmar() {
+  if (!store || !E || E.fase !== "final") return;
+  const nombres = E.gente || [];
+  if (!nombres.length) return;
+  if (S && sbVigente(S, E)) return;
+  const marca = [E.partida || 0, nombres.length].join(":");
+  if (armandoPara === marca || Date.now() < armadoReintento) return;
+  armandoPara = marca;
+  Promise.all([store.leerGente(), store.leerVotos()])
+    .then(([gente, votos]) => sbAsegurar(store, E, gente || {}, votos || {}))
+    .catch(() => {
+      if (armandoPara !== marca) return;
+      armandoPara = null;
+      armadoReintento = Date.now() + 5000;
+    });
 }
 
 function pintar() {
@@ -114,7 +153,8 @@ function cuerpoFase() {
   if (f === "lobby") {
     const puntos = (S.puntos && S.puntos[yo]) || 0;
     return `<div class="espera"><div class="aro">★</div><h2>Ya estás dentro</h2>
-      <p class="micro">Tus ${puntos} puntos son <b>${S.cartera[yo]} SC</b>.</p></div>`;
+      <p class="micro">Tus ${puntos} puntos son <b>${S.cartera[yo]} SC</b>.</p>
+      <p class="micro">La primera puja está por comenzar.</p></div>`;
   }
 
   if (f === "puja") return bloquePuja();
@@ -356,6 +396,7 @@ function enlazar() {
     b.addEventListener("click", () => {
       yo = b.dataset.soy;
       localStorage.setItem("nv_yo", yo);
+      talVezRegistrar();
       ultimoHtml = "";
       pintar();
     });

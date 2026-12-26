@@ -12,6 +12,7 @@ const SUB = {
   pausaCatafixiaMs: 60000, // pausa tras cambiar por una caja
   accionesMs: 300000,      // 5 minutos para las acciones en vivo
   esperaMs: 120000,        // 2 minutos antes de la siguiente puja
+  inicioMs: 120000,        // 2 minutos desde que llegan todos para abrir la primera puja
   cartas: {
     gula: {
       nombre: "Gula",

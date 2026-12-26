@@ -209,6 +209,39 @@ function sbClonar(s) {
   };
 }
 
+/* ---------- llegadas y primera puja ---------- */
+
+const SB_DOC_LLEGADAS = "llegadas";
+
+/* Nombres de la subasta que ya llegaron a la puja, en el orden de la cartera. */
+function sbLlegaron(llegadas, S) {
+  const nombres = sbNombres(S);
+  if (!llegadas || !S || !S.inicio) return [];
+  const inicio = S.inicio;
+  const vistos = new Set();
+  (llegadas.lista || []).forEach(x => {
+    if (x && x.i === inicio) vistos.add(x.n);
+  });
+  return nombres.filter(n => vistos.has(n));
+}
+
+function sbFaltanLlegar(llegadas, S) {
+  const llegaron = new Set(sbLlegaron(llegadas, S));
+  return sbNombres(S).filter(n => !llegaron.has(n));
+}
+
+/* Hora en que la primera puja abre sola; 0 si todavía no se fija. */
+function sbInicioHasta(llegadas, S) {
+  if (!llegadas || !S || !S.inicio || llegadas.hastaInicio !== S.inicio) return 0;
+  return Number(llegadas.hasta) || 0;
+}
+
+function sbEsperaInicioRestante(llegadas, S, ahora = Date.now()) {
+  if (!sbVersionValida(S) || S.fase !== "lobby") return 0;
+  const hasta = sbInicioHasta(llegadas, S);
+  return hasta ? Math.max(0, hasta - ahora) : 0;
+}
+
 /* ---------- pujas ---------- */
 
 function sbMontoValido(s, nombre, monto) {
@@ -741,6 +774,47 @@ function sbIniciarRonda(store) {
   return sbTx(store, (s) => {
     if (!sbVersionValida(s) || s.fase !== "lobby") return null;
     return sbAbrirPuja(sbClonar(s), Date.now());
+  });
+}
+
+let sbFijandoInicio = null;
+let sbArrancandoInicio = null;
+
+/* Con todos en la puja, fija la hora de inicio (2 minutos) y limpia llegadas viejas. */
+function sbFijarInicio(store, S) {
+  if (!store || !sbVersionValida(S) || S.fase !== "lobby") return Promise.resolve(null);
+  if (sbFijandoInicio === S.inicio) return Promise.resolve(null);
+  sbFijandoInicio = S.inicio;
+  const hasta = Date.now() + SUB.inicioMs;
+  return store.txDoc(COL.subasta, SB_DOC_LLEGADAS, (d) => {
+    const nombres = sbNombres(S);
+    if (!nombres.length || sbFaltanLlegar(d, S).length) return null;
+    if (sbInicioHasta(d, S)) return null;
+    return {
+      partida: S.partida,
+      lista: (d.lista || []).filter(x => x && x.i === S.inicio),
+      hasta,
+      hastaInicio: S.inicio
+    };
+  }, true).catch((e) => {
+    sbFijandoInicio = null;
+    throw e;
+  });
+}
+
+/* La tele, la consola y el mando llaman esto cada medio segundo: fijan la hora
+   cuando ya llegaron todos y abren la primera puja cuando vence. */
+function sbRevisarInicio(store, E, S, llegadas) {
+  if (!store || !S || !E || !sbVigente(S, E) || S.fase !== "lobby") return Promise.resolve(null);
+  if (sbFaltanLlegar(llegadas, S).length) return Promise.resolve(null);
+  const hasta = sbInicioHasta(llegadas, S);
+  if (!hasta) return sbFijarInicio(store, S);
+  if (Date.now() < hasta) return Promise.resolve(null);
+  if (sbArrancandoInicio === S.inicio) return Promise.resolve(null);
+  sbArrancandoInicio = S.inicio;
+  return sbIniciarRonda(store).catch((e) => {
+    sbArrancandoInicio = null;
+    throw e;
   });
 }
 
