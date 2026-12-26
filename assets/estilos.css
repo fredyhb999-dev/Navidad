@@ -846,9 +846,7 @@ body.modo-tv.sub-espera .tv-marco::before{
    ============================================================ */
 
 .carta-fija .letter{
-  height:900px;
-  overflow-y:auto;
-  overscroll-behavior:contain;
+  min-height:900px;
 }
 
 body.modo-tv{

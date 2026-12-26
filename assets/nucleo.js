@@ -307,3 +307,71 @@ if (document.readyState === "loading") {
 } else {
   conservarDemo();
 }
+
+/* ---------- pantalla siempre encendida ---------- */
+
+/* Mientras la página está visible, pide al navegador que no apague ni bloquee
+   la pantalla. Algunos navegadores solo lo permiten después de un toque o
+   teclazo, así que también se reintenta con cada gesto y al volver a la
+   página. Si el sistema lo rechaza, se avisa una sola vez. */
+let centinelaPantalla = null;
+let pidiendoPantalla = false;
+let avisadoPantalla = false;
+let huboGestoPantalla = false;
+
+function avisarPantalla() {
+  if (avisadoPantalla) return;
+  avisadoPantalla = true;
+  aviso("No se pudo mantener la pantalla encendida. Desactiva el ahorro de batería o el modo de bajo consumo.", 6500);
+}
+
+function hayWakeLock() {
+  return !!(navigator.wakeLock && typeof navigator.wakeLock.request === "function");
+}
+
+async function mantenerPantallaEncendida() {
+  if (!hayWakeLock() || document.visibilityState !== "visible") return;
+  if (centinelaPantalla || pidiendoPantalla) return;
+  pidiendoPantalla = true;
+  try {
+    const centinela = await navigator.wakeLock.request("screen");
+    centinelaPantalla = centinela;
+    centinela.addEventListener("release", () => {
+      if (centinelaPantalla === centinela) centinelaPantalla = null;
+      if (document.visibilityState === "visible") setTimeout(mantenerPantallaEncendida, 500);
+    });
+  } catch (e) {
+    if (huboGestoPantalla) avisarPantalla();
+  } finally {
+    pidiendoPantalla = false;
+  }
+}
+
+function alGestoPantalla() {
+  huboGestoPantalla = true;
+  if (!hayWakeLock()) {
+    if (avisadoPantalla) return;
+    avisadoPantalla = true;
+    aviso("Este navegador no permite mantener la pantalla encendida. Usa uno actualizado y abre la página con https.", 6500);
+    return;
+  }
+  if (!centinelaPantalla) mantenerPantallaEncendida();
+}
+
+function iniciarPantallaEncendida() {
+  if (hayWakeLock()) {
+    mantenerPantallaEncendida();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") mantenerPantallaEncendida();
+    });
+  }
+  ["pointerdown", "keydown"].forEach((evento) => {
+    document.addEventListener(evento, alGestoPantalla, { capture: true, passive: true });
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", iniciarPantallaEncendida);
+} else {
+  iniciarPantallaEncendida();
+}

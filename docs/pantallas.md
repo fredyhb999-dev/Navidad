@@ -14,6 +14,11 @@ Son páginas estáticas que comparten la misma base (o el mismo navegador en mod
 | `subasta.html` | Organizador (computadora) | Consola de la subasta; con `?tv=1` es la tele de la subasta. |
 | `mando-subasta.html` | Organizador (celular) | Botones grandes para llevar la subasta. |
 
+## Comportamiento común
+
+- Las cartas de `index.html` y `puja.html` miden al menos 900 px de alto y crecen con su contenido: toda la página se desplaza de forma normal, sin desplazamiento interno dentro de la carta.
+- Mientras la página está abierta y visible, `assets/nucleo.js` pide al navegador que no apague ni bloquee la pantalla (Screen Wake Lock). Si el navegador lo exige, lo vuelve a pedir con el primer toque o teclazo y al regresar a la página. Si no está disponible o el sistema lo rechaza (por ejemplo, por el ahorro de batería o el modo de bajo consumo), muestra un aviso una sola vez. Requiere una conexión segura (https o `localhost`).
+
 ## menu.html
 
 - Arriba muestra tres píldoras: **Juego** (sin empezar, ronda actual de total, en pausa o terminado), **Subasta** (sin preparar, preparando, preparada, pujando, empate, ganador, regalo abierto, cartas o terminada) e **Invitados** (anotados y conectados). Un invitado cuenta como conectado si dio señal en los últimos 2 minutos.
