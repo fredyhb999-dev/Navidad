@@ -14,9 +14,126 @@ let objSel = null;
 let obj2Sel = null;
 const datosListos = { estado: false, gente: false, votos: false };
 
+let tvAudio = null;
+let tvAudioActivo = false;
+let tvAvisoCarta = null;
+let tvVozTimer = null;
+let tvEventosInicio = null;
+let tvEventosRonda = null;
+let tvEventosVistos = -1;
+
 const esTV = new URLSearchParams(location.search).get("tv") === "1";
 if (esTV) document.body.classList.add("modo-tv");
 const app = () => document.getElementById("app");
+
+/* ---------- aviso de cartas en la tele ---------- */
+
+function audioTele() {
+  if (tvAudio) return tvAudio;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try { tvAudio = new AC(); } catch (e) { tvAudio = null; }
+  return tvAudio;
+}
+
+function activarAudioTele() {
+  const ctx = audioTele();
+  if (!ctx) { tvAudioActivo = false; return Promise.resolve(false); }
+  if (ctx.state === "running") { tvAudioActivo = true; return Promise.resolve(true); }
+  return ctx.resume().then(() => {
+    tvAudioActivo = ctx.state === "running";
+    return tvAudioActivo;
+  }).catch(() => { tvAudioActivo = false; return false; });
+}
+
+function tocarTimbreCartaTele() {
+  const ctx = audioTele();
+  if (!ctx || ctx.state !== "running") return;
+  const t0 = ctx.currentTime;
+  [784, 988, 1319].forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = freq;
+    const t = t0 + i * 0.13;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.42);
+  });
+}
+
+function hablarTele(texto) {
+  try {
+    const Voz = window.SpeechSynthesisUtterance;
+    if (!("speechSynthesis" in window) || typeof Voz === "undefined") return;
+    window.speechSynthesis.cancel();
+    const u = new Voz(texto);
+    u.lang = "es-MX";
+    u.rate = 1;
+    u.volume = 1;
+    window.speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+function anunciarCartaTele(nuevos) {
+  if (!nuevos || !nuevos.length) return;
+  const etiquetas = nuevos.map(ev => {
+    const n = nombreCarta(ev.clave);
+    return ev.sinEfecto ? n + " (sin efecto)" : n;
+  });
+  const varias = etiquetas.length > 1;
+  const texto = (varias ? "Se están aplicando cartas: " : "Se está aplicando una carta: ") + etiquetas.join(" · ");
+  const voz = (varias ? "Se están aplicando cartas: " : "Se está aplicando una carta: ") + etiquetas.join(", ");
+  tvAvisoCarta = { texto, hasta: Date.now() + 4500 };
+  const ctx = audioTele();
+  if (ctx && ctx.state === "running") {
+    tocarTimbreCartaTele();
+  } else if (ctx) {
+    ctx.resume().then(() => {
+      tvAudioActivo = ctx.state === "running";
+      if (tvAudioActivo) {
+        tocarTimbreCartaTele();
+        pintar();
+      }
+    }).catch(() => {});
+  }
+  clearTimeout(tvVozTimer);
+  tvVozTimer = setTimeout(() => hablarTele(voz), 420);
+}
+
+function revisarEventosCartasTele(sub) {
+  if (!esTV) return;
+  if (!sub || !sub.fase) {
+    tvEventosInicio = null;
+    tvEventosRonda = null;
+    tvEventosVistos = -1;
+    return;
+  }
+  const eventos = Array.isArray(sub.eventos) ? sub.eventos : [];
+  const inicio = sub.inicio || 0;
+  const ronda = sub.ronda || 0;
+  if (tvEventosInicio !== inicio || tvEventosRonda !== ronda) {
+    tvEventosInicio = inicio;
+    tvEventosRonda = ronda;
+    tvEventosVistos = eventos.length;
+    return;
+  }
+  if (tvEventosVistos < 0) {
+    tvEventosVistos = eventos.length;
+    return;
+  }
+  if (eventos.length > tvEventosVistos) {
+    const nuevos = eventos.slice(tvEventosVistos);
+    tvEventosVistos = eventos.length;
+    anunciarCartaTele(nuevos);
+  } else if (eventos.length < tvEventosVistos) {
+    tvEventosVistos = eventos.length;
+  }
+}
 
 const FASES = {
   lobby: "En espera", puja: "Pujando", revelada: "Ganador",
@@ -49,7 +166,7 @@ async function iniciar() {
     store.gente((todos) => { GENTE = todos || {}; datosListos.gente = true; mirarSubasta(); pintar(); });
     store.votos((todos) => { VOTOS = todos || {}; datosListos.votos = true; mirarSubasta(); pintar(); });
   }
-  store.subasta((sub) => { S = sub; pintar(); });
+  store.subasta((sub) => { S = sub; if (esTV) revisarEventosCartasTele(sub); pintar(); });
   store.llegadas((l) => { LLEG = l || null; pintar(); });
 
   app().addEventListener("focusout", () => setTimeout(pintar, 0));
@@ -76,7 +193,13 @@ function pintar(forzar) {
 
   if (esTV) document.body.classList.toggle("sub-espera", !S || !S.fase || !sbVigente(S, E));
 
-  const html = esTV ? vistaTV() : consola();
+  let html = esTV ? vistaTV() : consola();
+  if (esTV) {
+    const aviso = (tvAvisoCarta && Date.now() < tvAvisoCarta.hasta)
+      ? `<div class="tv-aviso-carta" role="status">⚡ ${esc(tvAvisoCarta.texto)}</div>` : "";
+    const boton = tvAudioActivo ? "" : `<button class="tv-activar-sonido" id="tvActivarSonido" type="button">🔊 Activar sonido</button>`;
+    html = aviso + boton + html;
+  }
 
   if (html !== ultimoHtml) {
     app().innerHTML = html;
@@ -671,6 +794,14 @@ function confirmarTerminar() {
 }
 
 function enlazar() {
+  const btnSonido = document.getElementById("tvActivarSonido");
+  if (btnSonido) btnSonido.addEventListener("click", () => {
+    activarAudioTele().then((ok) => {
+      if (ok) tocarTimbreCartaTele();
+      pintar();
+    });
+  });
+
   const prepararBtn = document.getElementById("preparar");
   if (prepararBtn) prepararBtn.addEventListener("click", preparar);
 

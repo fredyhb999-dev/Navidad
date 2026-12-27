@@ -176,7 +176,51 @@ function botonesOrganizador() {
       <a class="org-btn" id="orgMando" href="${esc(enlacePuja("mando-subasta.html"))}" title="Ir al mando de la subasta" aria-label="Ir al mando de la subasta">
         <span class="ico" aria-hidden="true">🕹</span><span>Mando</span>
       </a>
+      <button class="org-btn" id="orgCartasAzar" type="button" title="Mandar cartas al azar" aria-label="Mandar cartas al azar">
+        <span class="ico" aria-hidden="true">🃏</span><span>Cartas al azar</span>
+      </button>
     </div>`;
+}
+
+function pedirCartasAzar() {
+  return new Promise((resolve) => {
+    const max = sbNombres(S).length;
+    const caja = document.createElement("div");
+    caja.className = "carta-modal";
+    caja.setAttribute("role", "dialog");
+    caja.setAttribute("aria-label", "Cartas al azar");
+    caja.innerHTML = `
+      <div class="carta-caja">
+        <div class="carta-cabeza"><b>Cartas al azar</b><button type="button" data-cerrar aria-label="Cerrar">✕</button></div>
+        <p class="micro">Se repartirán cartas al azar entre participantes distintos. Máximo ${max}.</p>
+        <div class="campo" style="margin-top:10px">
+          <label for="orgCantidad">¿Cuántas cartas quieres mandar?</label>
+          <input id="orgCantidad" type="number" inputmode="numeric" min="1" max="${max}" step="1" value="1">
+        </div>
+        <div class="acciones">
+          <button class="seal" id="orgMandar" type="button">Mandar cartas</button>
+          <button class="seal ghost" id="orgCancelar" type="button">Cancelar</button>
+        </div>
+      </div>`;
+    document.body.appendChild(caja);
+    const cerrar = (valor) => { caja.remove(); resolve(valor); };
+    caja.querySelector("[data-cerrar]").addEventListener("click", () => cerrar(null));
+    caja.querySelector("#orgCancelar").addEventListener("click", () => cerrar(null));
+    caja.addEventListener("click", (e) => { if (e.target === caja) cerrar(null); });
+    const input = caja.querySelector("#orgCantidad");
+    const mandar = () => {
+      const n = Math.floor(Number(input.value));
+      if (!isFinite(n) || n < 1) { aviso("Escribe cuántas cartas quieres mandar."); return; }
+      cerrar(Math.min(max, n));
+    };
+    caja.querySelector("#orgMandar").addEventListener("click", mandar);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") mandar();
+      if (e.key === "Escape") cerrar(null);
+    });
+    input.focus();
+    input.select();
+  });
 }
 
 function cuerpoFase() {
@@ -433,6 +477,28 @@ function enlazar() {
       aviso("No se pudo: revisa la conexión.");
     }
     orgEmergencia.disabled = false;
+    pintar();
+  });
+
+  const orgCartasAzar = document.getElementById("orgCartasAzar");
+  if (orgCartasAzar) orgCartasAzar.addEventListener("click", async () => {
+    const cantidad = await pedirCartasAzar();
+    if (!cantidad) return;
+    orgCartasAzar.disabled = true;
+    try {
+      const reparto = await sbCartasAlAzar(store, cantidad);
+      if (!reparto || !reparto.length) {
+        aviso("No se pudieron mandar las cartas.");
+      } else {
+        const texto = reparto.map(r =>
+          `${(SUB.cartas[r.clave] || {}).nombre || r.clave} → ${r.dueno}`
+        ).join(" · ");
+        aviso("Cartas enviadas: " + texto, 5000);
+      }
+    } catch (err) {
+      aviso("No se pudieron mandar las cartas.");
+    }
+    orgCartasAzar.disabled = false;
     pintar();
   });
 

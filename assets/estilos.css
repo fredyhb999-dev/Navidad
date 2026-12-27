@@ -849,6 +849,32 @@ body.modo-tv.sub-espera .tv-marco::before{
 }
 @media (prefers-reduced-motion:reduce){.btn-cartas{animation:none}}
 
+/* Aviso de cartas en la tele de la subasta */
+.tv-aviso-carta{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:120;
+  display:flex;align-items:center;gap:10px;max-width:min(92vw,1100px);
+  padding:13px 26px;border-radius:999px;
+  border:2px solid var(--gold);background:rgba(7,30,24,.95);
+  color:var(--cream);font-family:"Fraunces",Georgia,serif;font-weight:800;
+  font-size:clamp(1rem,2.1vw,1.55rem);line-height:1.2;text-align:center;
+  box-shadow:0 14px 36px rgba(0,0,0,.55);
+  animation:tvAvisoCartaIn .25s ease-out;
+  pointer-events:none;
+}
+.tv-activar-sonido{
+  position:fixed;right:16px;bottom:16px;z-index:125;
+  padding:10px 14px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--gold-2);background:rgba(7,30,24,.92);
+  color:var(--gold);font-family:"Nunito Sans",system-ui,sans-serif;
+  font-weight:800;font-size:.82rem;box-shadow:0 8px 22px rgba(0,0,0,.45);
+  -webkit-tap-highlight-color:transparent;
+}
+.tv-activar-sonido:active{transform:scale(.97)}
+@keyframes tvAvisoCartaIn{
+  from{opacity:0;transform:translateX(-50%) translateY(12px)}
+  to{opacity:1;transform:translateX(-50%) translateY(0)}
+}
+
 /* Accesos flotantes del organizador (solo en su celular, en puja.html) */
 .org-flotantes{
   position:fixed;right:10px;top:50%;transform:translateY(-50%);

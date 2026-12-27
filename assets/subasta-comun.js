@@ -745,6 +745,48 @@ function sbEnviarCarta(store, dueno, clave) {
   });
 }
 
+/* Botón del organizador: reparte al azar una carta a varios participantes
+   distintos. Puede repetir tipo de carta, no manda Vale y no respeta el tope
+   de cartas activas. Con el momento de las cartas abierto, las de poder se
+   pueden usar en esa misma ronda (se vuelve a pedir «Ya estoy listo»). */
+function sbCartasAlAzar(store, cantidad) {
+  let reparto = [];
+  return sbTx(store, (s) => {
+    reparto = [];
+    if (!sbVersionValida(s) || !s.fase || s.fase === "final") return null;
+    const nombres = sbNombres(s);
+    const total = nombres.length;
+    const cuantas = Math.min(total, Math.floor(Number(cantidad) || 0));
+    if (!total || cuantas < 1) return null;
+    const claves = Object.keys(SUB.cartas).filter(k => k !== "vale");
+    if (!claves.length) return null;
+    const destinos = barajar(nombres, Math.random).slice(0, cuantas);
+    const f = s.fase;
+    const actual = s.ronda || 0;
+    const momentoAbierto = f === "cartas";
+    const st = sbClonar(s);
+    destinos.forEach((dueno) => {
+      const clave = claves[Math.floor(Math.random() * claves.length)];
+      const dato = SUB.cartas[clave];
+      const inmediata = momentoAbierto && dato.tipo === "castigo";
+      let ronda;
+      if (inmediata || f === "lobby") ronda = 1;
+      else if (f === "puja" || f === "revelada" || f === "abierta" || momentoAbierto) ronda = Math.max(1, actual);
+      else ronda = Math.max(1, actual + 1);
+      if (inmediata) ronda = Math.max(1, actual);
+      const id = sbNuevaCarta(st, dueno, clave, dato.tipo, "host", ronda);
+      if (inmediata) {
+        sbEjecutarCartaInterna(st, id, null, true);
+      } else if (momentoAbierto) {
+        if (!st.esperandoListo.includes(dueno)) st.esperandoListo = st.esperandoListo.concat(dueno);
+        st.listos = (st.listos || []).filter(n => n !== dueno);
+      }
+      reparto.push({ dueno, clave, ronda });
+    });
+    return st;
+  }).then((res) => (res ? reparto : null));
+}
+
 /* ---------- emergencia rápida ---------- */
 
 /* Primera opción del bloque de controles de emergencia del mando, según la fase. */
