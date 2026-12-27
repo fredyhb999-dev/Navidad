@@ -8,10 +8,9 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 | Valor | Cantidad | Para qué |
 |---|---|---|
-| `version` | 2 | Versión del estado de la subasta; los documentos de otra versión se descartan. |
+| `version` | 3 | Versión del estado de la subasta; los documentos de otra versión se descartan. |
 | `tasa` | 258 | SnowCoins por cada punto |
 | `minimo` | 100 | Puja mínima en SnowCoins |
-| `robo` | 516 | Lo que quita la carta Avaricia |
 | `pausaCatafixiaMs` | 30000 | Pausa fija tras cambiar por una caja de catafixia (30 segundos) |
 | `accionesMs` | 300000 | Tiempo de las acciones en vivo (5 minutos) |
 | `esperaMs` | 120000 | Tiempo entre rondas antes de la siguiente puja (2 minutos) |
@@ -38,7 +37,7 @@ Están en `SUB` (`assets/subasta-datos.js`):
 ## Carteras y puntos
 
 - Al preparar la subasta se guarda el total de puntos de cada invitado y su cartera: `puntos × 258 SC`. También se guardan los títulos de la noche que ganó en las votaciones.
-- La cartera queda fija. La pantalla de cambio de puntos (`invertir.html`) es solo visual: «Vender» no suma ni duplica SnowCoins. La cartera solo cambia al ganar una puja (se descuenta la puja) o con la carta Avaricia.
+- La cartera queda fija. La pantalla de cambio de puntos (`invertir.html`) es solo visual: «Vender» no suma ni duplica SnowCoins. La cartera solo cambia al ganar una puja (se descuenta la puja).
 - Los dos invitados con menos puntos (desempate por orden alfabético) reciben al azar una carta de poder inicial. Está disponible desde la ronda 1.
 - Los jugadores de la subasta son los invitados anotados en la partida (`E.gente`).
 
@@ -95,17 +94,16 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 - Las cartas son secretas: solo las ve el organizador en la consola y el mando, y cada dueño en su celular. La tele no dice nada hasta que se ejecutan.
 - Cada carta tiene un dueño, una `ronda` (desde cuál se puede usar) y un `limite` (la ronda en que vence). Criterio de vencida: `limite < ronda` actual. Las iniciales tienen ronda 1 y límite 1.
-- Las que se crean durante una ronda (por cadena, por Avaricia o enviadas por el organizador según la fase) son para la ronda siguiente, salvo las enviadas por el organizador antes de que llegue el momento de las cartas de la ronda en curso.
+- Las que se crean durante una ronda (por cadena o enviadas por el organizador según la fase) son para la ronda siguiente, salvo las enviadas por el organizador antes de que llegue el momento de las cartas de la ronda en curso.
 - Hay dos tipos: **poder** (el dueño elige objetivo y la usa) y **castigo** (no se puede usar: se cumple sola).
 
 | Carta | Tipo | Qué hace |
 |---|---|---|
 | Gula | poder | Se come un regalo que ya tenga dueño (no propio): el regalo pasa a ser suyo. |
 | Envidia | poder | Si ya tiene regalo, lo cambia por el de otro jugador; si no tiene, le quita uno a otro. |
-| Avaricia | poder | Le quita hasta 516 SC a otro jugador (lo que tenga, si es menos) y la víctima recibe un Vale de regalo para la ronda siguiente. |
+| Avaricia | poder | Le quita a su víctima el regalo que elija de entre los que tienen dueño (no propios): el regalo pasa a ser suyo. |
 | Ira | poder | Un regalo con dueño (no propio) vuelve a la subasta: queda sin dueño, abierto y al final de la cola. |
 | Lujuria | poder | Obliga a dos jugadores con regalo a intercambiar uno de sus regalos. |
-| Vale de regalo | poder | Toma un regalo de la cola de la subasta y se lo queda abierto. No se envía desde el panel: se obtiene con Avaricia y vale para la ronda siguiente. |
 | Soberbia | castigo | Pierde el último regalo que ganó, que vuelve a la subasta al final de la cola. |
 | Pereza | castigo | Devuelve el último regalo que ganó a la subasta y no puja la ronda siguiente. |
 
@@ -123,13 +121,13 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 ### Cartas que envía y ejecuta el organizador
 
-- **Enviar carta** (consola y mando): se puede en cualquier fase menos `final`; no se ofrece Vale. La carta queda secreta y es para el siguiente momento de cartas que ocurra:
+- **Enviar carta** (consola y mando): se puede en cualquier fase menos `final`. La carta queda secreta y es para el siguiente momento de cartas que ocurra:
   - misma ronda si aún no llega (`lobby` → ronda 1; `puja`, `revelada` o `abierta` → ronda actual);
   - ronda siguiente si ya pasó (`acciones` o `espera` → ronda actual + 1).
   - Si `cartas` está abierto: los castigos enviados se ejecutan al enviarlos (con objetivo automático; «Sin efecto» si no se pueden aplicar) y las de poder quedan para la ronda siguiente.
 - **Ejecutar carta** (emergencia, consola y mando): solo en `abierta` o `cartas`; permite cartas disponibles (sin usar y con `ronda` ≤ ronda actual). No consume cartas futuras. Si no se puede aplicar con el objetivo elegido (o con el automático), queda marcada usada «Sin efecto».
-- **Cartas al azar (botón del organizador en `puja.html`):** en el celular del organizador (nombre Fredy) hay un botón que pregunta cuántas cartas mandar, hasta el número de participantes. Reparte una carta al azar a cada uno de varios participantes distintos, incluido el organizador; las cartas pueden repetirse, no manda Vale y no tiene tope de cartas sin usar por persona. En `lobby` quedan para la ronda 1; en `puja`, `revelada` o `abierta`, para la ronda actual; en `acciones` o `espera`, para la siguiente. Si el momento de las cartas está abierto, los castigos se ejecutan al instante y las cartas de poder se dan para esa misma ronda: si el destinatario ya había pulsado «Ya estoy listo», se le quita y se le vuelve a pedir para que pueda usar la carta. Esta regla es solo para este botón; «Enviar carta» manual mantiene su comportamiento.
-- **Cadena de cartas:** cada vez que se ejecuta una carta de poder (menos el Vale) se crea una carta nueva secreta para un jugador al azar que tenga menos de 2 cartas activas. Se reparten como máximo `n + 2` cartas por cadena, contando las 2 iniciales. La carta nueva es para la ronda siguiente y sale de:
+- **Cartas al azar (botón del organizador en `puja.html`):** en el celular del organizador (nombre Fredy) hay un botón que pregunta cuántas cartas mandar, hasta el número de participantes. Reparte una carta al azar a cada uno de varios participantes distintos, incluido el organizador; las cartas pueden repetirse y no tiene tope de cartas sin usar por persona. En `lobby` quedan para la ronda 1; en `puja`, `revelada` o `abierta`, para la ronda actual; en `acciones` o `espera`, para la siguiente. Si el momento de las cartas está abierto, los castigos se ejecutan al instante y las cartas de poder se dan para esa misma ronda: si el destinatario ya había pulsado «Ya estoy listo», se le quita y se le vuelve a pedir para que pueda usar la carta. Esta regla es solo para este botón; «Enviar carta» manual mantiene su comportamiento.
+- **Cadena de cartas:** cada vez que se ejecuta una carta de poder se crea una carta nueva secreta para un jugador al azar que tenga menos de 2 cartas activas. Se reparten como máximo `n + 2` cartas por cadena, contando las 2 iniciales. La carta nueva es para la ronda siguiente y sale de:
   1. El primer título de pecado que haya ganado el jugador (Soberbia, Avaricia, Lujuria, Ira, Gula, Envidia o Pereza).
   2. Si no tiene título de pecado y está entre los dos de menos puntos, una carta de poder al azar.
   3. En cualquier otro caso, un castigo al azar (Soberbia o Pereza).

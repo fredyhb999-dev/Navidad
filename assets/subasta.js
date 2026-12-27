@@ -483,7 +483,7 @@ function panelCartas() {
         <div class="campo" style="max-width:220px">
           <label for="nuevaClave">Carta</label>
           <select id="nuevaClave">
-            ${Object.entries(SUB.cartas).filter(([k]) => k !== "vale").map(([k, v]) => `<option value="${k}">${esc(v.nombre)} (${esc(v.tipo)})</option>`).join("")}
+            ${Object.entries(SUB.cartas).map(([k, v]) => `<option value="${k}">${esc(v.nombre)} (${esc(v.tipo)})</option>`).join("")}
           </select>
         </div>
         <button class="btn" id="btnEnviar" type="button">Enviar carta</button>

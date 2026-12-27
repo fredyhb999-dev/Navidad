@@ -5,10 +5,9 @@
    ============================================================ */
 
 const SUB = {
-  version: 2,             // versión del estado de la subasta; los documentos viejos se descartan
+  version: 3,             // versión del estado de la subasta; los documentos viejos se descartan
   tasa: 258,              // SnowCoins por punto
   minimo: 100,            // puja mínima
-  robo: 516,              // lo que quita Avaricia
   pausaCatafixiaMs: 30000, // pausa tras cambiar por una caja
   accionesMs: 300000,      // 5 minutos para las acciones en vivo
   esperaMs: 120000,        // 2 minutos antes de la siguiente puja
@@ -27,7 +26,7 @@ const SUB = {
     avaricia: {
       nombre: "Avaricia",
       tipo: "poder",
-      texto: "Le quita 516 SC a quien elija."
+      texto: "Le quita a su víctima el regalo que elija."
     },
     ira: {
       nombre: "Ira",
@@ -48,11 +47,6 @@ const SUB = {
       nombre: "Pereza",
       tipo: "castigo",
       texto: "No puja la siguiente ronda y devuelve su último regalo."
-    },
-    vale: {
-      nombre: "Vale de regalo",
-      tipo: "poder",
-      texto: "Toma un regalo de la cola de la subasta."
     }
   },
 

@@ -179,7 +179,7 @@ function bloqueEnviarCarta() {
       <div class="mando-carta-detalle">
         <select id="nuevoDueno" aria-label="A quién se le asigna la carta">${sbNombres(S).map(nm => `<option>${esc(nm)}</option>`).join("")}</select>
         <select id="nuevaClave" aria-label="Carta que se asigna">
-          ${Object.entries(SUB.cartas).filter(([k]) => k !== "vale").map(([k, v]) => `<option value="${k}">${esc(v.nombre)} (${esc(v.tipo)})</option>`).join("")}
+          ${Object.entries(SUB.cartas).map(([k, v]) => `<option value="${k}">${esc(v.nombre)} (${esc(v.tipo)})</option>`).join("")}
         </select>
         <button class="mando-btn wide" id="btnEnviar" type="button">Enviar carta</button>
       </div>

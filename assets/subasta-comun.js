@@ -488,7 +488,7 @@ function sbAplicar(s, cartaId, objetivo) {
 
   const ev = { clave: c.clave, dueno: c.dueno, objetivo: null, detalle: "" };
 
-  if (c.clave === "gula") {
+  if (c.clave === "gula" || c.clave === "avaricia") {
     const lote = s.lotes[objetivo];
     if (!lote || !lote.dueno || lote.dueno === c.dueno) return null;
     const antes = lote.dueno;
@@ -512,16 +512,6 @@ function sbAplicar(s, cartaId, objetivo) {
       ev.objetivo = antes;
       ev.detalle = lote.nombre;
     }
-  } else if (c.clave === "avaricia") {
-    if (!objetivo || objetivo === c.dueno) return null;
-    const saldo = s.cartera[objetivo] || 0;
-    const monto = Math.min(SUB.robo, saldo);
-    if (monto <= 0) return null;
-    s.cartera[objetivo] = saldo - monto;
-    s.cartera[c.dueno] = (s.cartera[c.dueno] || 0) + monto;
-    sbNuevaCarta(s, objetivo, "vale", "poder", "vale");
-    ev.objetivo = objetivo;
-    ev.detalle = monto + " SC";
   } else if (c.clave === "ira") {
     const lote = s.lotes[objetivo];
     if (!lote || !lote.dueno || lote.dueno === c.dueno) return null;
@@ -556,20 +546,12 @@ function sbAplicar(s, cartaId, objetivo) {
     s.sinPuja[c.dueno] = (s.ronda || 0) + 1;
     ev.objetivo = c.dueno;
     ev.detalle = mio.nombre;
-  } else if (c.clave === "vale") {
-    const loteId = objetivo || (s.orden || [])[0];
-    if (!loteId || !(s.orden || []).includes(loteId)) return null;
-    s.orden = s.orden.filter(x => x !== loteId);
-    s.lotes[loteId] = { ...s.lotes[loteId], dueno: c.dueno, abierto: true, ganado: s.ronda };
-    sbAsegurarCola(s);
-    ev.objetivo = c.dueno;
-    ev.detalle = s.lotes[loteId].nombre;
   } else {
     return null;
   }
 
   s.cartas[cartaId] = { ...c, usada: true, usadaEn: s.ronda };
-  if (c.tipo === "poder" && c.clave !== "vale") sbCadena(s);
+  if (c.tipo === "poder") sbCadena(s);
   return ev;
 }
 
@@ -578,7 +560,7 @@ function sbObjetivoAuto(s, c) {
   const regalos = Object.values(s.lotes || {}).filter(l => l.dueno);
   const ajenos = regalos.filter(l => l.dueno !== c.dueno);
 
-  if (c.clave === "gula" || c.clave === "ira") {
+  if (c.clave === "gula" || c.clave === "avaricia" || c.clave === "ira") {
     return ajenos.length ? alAzar(ajenos).id : null;
   }
   if (c.clave === "envidia") {
@@ -588,19 +570,12 @@ function sbObjetivoAuto(s, c) {
     }
     return regalos.length ? alAzar(regalos).id : null;
   }
-  if (c.clave === "avaricia") {
-    const otros = sbNombres(s).filter(n => n !== c.dueno && (s.cartera[n] || 0) > 0);
-    return otros.length ? alAzar(otros) : null;
-  }
   if (c.clave === "lujuria") {
     const con = sbNombres(s).filter(n => sbRegalos(s, n).length);
     if (con.length < 2) return null;
     const a = alAzar(con);
     const b = alAzar(con.filter(n => n !== a));
     return [a, b];
-  }
-  if (c.clave === "vale") {
-    return (s.orden || [])[0] || null;
   }
   return null;
 }
@@ -726,7 +701,7 @@ function sbEnviarCarta(store, dueno, clave) {
   return sbTx(store, (s) => {
     if (!sbVersionValida(s) || !s.fase || s.fase === "final") return null;
     const dato = SUB.cartas[clave];
-    if (!dato || clave === "vale" || s.cartera[dueno] === undefined) return null;
+    if (!dato || s.cartera[dueno] === undefined) return null;
 
     const f = s.fase;
     const actual = s.ronda || 0;
@@ -746,9 +721,9 @@ function sbEnviarCarta(store, dueno, clave) {
 }
 
 /* Botón del organizador: reparte al azar una carta a varios participantes
-   distintos. Puede repetir tipo de carta, no manda Vale y no respeta el tope
-   de cartas activas. Con el momento de las cartas abierto, las de poder se
-   pueden usar en esa misma ronda (se vuelve a pedir «Ya estoy listo»). */
+   distintos. Puede repetir tipo de carta y no respeta el tope de cartas
+   activas. Con el momento de las cartas abierto, las de poder se pueden usar
+   en esa misma ronda (se vuelve a pedir «Ya estoy listo»). */
 function sbCartasAlAzar(store, cantidad) {
   let reparto = [];
   return sbTx(store, (s) => {
@@ -758,7 +733,7 @@ function sbCartasAlAzar(store, cantidad) {
     const total = nombres.length;
     const cuantas = Math.min(total, Math.floor(Number(cantidad) || 0));
     if (!total || cuantas < 1) return null;
-    const claves = Object.keys(SUB.cartas).filter(k => k !== "vale");
+    const claves = Object.keys(SUB.cartas);
     if (!claves.length) return null;
     const destinos = barajar(nombres, Math.random).slice(0, cuantas);
     const f = s.fase;
@@ -1022,7 +997,7 @@ function sbObjetivos(s, carta, yo) {
   if (!carta) return [];
   const dueno = yo || carta.dueno;
 
-  if (carta.clave === "gula" || carta.clave === "ira") {
+  if (carta.clave === "gula" || carta.clave === "avaricia" || carta.clave === "ira") {
     return Object.values(s.lotes)
       .filter(l => l.dueno && l.dueno !== dueno)
       .map(l => ({ id: l.id, texto: `${l.dueno}: ${l.nombre}` }));
@@ -1037,18 +1012,10 @@ function sbObjetivos(s, carta, yo) {
       .filter(l => l.dueno && l.dueno !== dueno)
       .map(l => ({ id: l.id, texto: `${l.dueno}: ${l.nombre}` }));
   }
-  if (carta.clave === "avaricia") {
-    return sbNombres(s)
-      .filter(n => n !== dueno && (s.cartera[n] || 0) > 0)
-      .map(n => ({ id: n, texto: `${n}: ${s.cartera[n]} SC` }));
-  }
   if (carta.clave === "lujuria") {
     return sbNombres(s)
       .filter(n => sbRegalos(s, n).length)
       .map(n => ({ id: n, texto: n }));
-  }
-  if (carta.clave === "vale") {
-    return (s.orden || []).map(id => ({ id, texto: `${s.lotes[id].nombre} · ${s.lotes[id].pista}` }));
   }
   return [];
 }
