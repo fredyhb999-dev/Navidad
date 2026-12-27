@@ -130,6 +130,7 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
   - `final`: «Subasta terminada».
 - **Tus regalos**: lista de lotes ganados con su contenido si están abiertos o «cerrado» si no.
 - **Cartas**: botón flotante 🃏 con el número de cartas sin usar; abre la ventana «Tus cartas». Las de castigo solo muestran su texto y que se cumplen solas. Las de poder muestran cuándo estarán disponibles, si están vencidas (se ejecutarán solas al empezar el momento de las cartas), o sus objetivos y «Usar» solo en `cartas` y si la ronda ya llegó a la de la carta; después de «Ya estoy listo» ya no se pueden usar. Si no hay objetivo válido, indica que no se puede aplicar ahora. Lujuria pide dos objetivos.
+- **Accesos del organizador**: si el nombre elegido en ese teléfono es Fredy, aparece al centro del lado derecho una pareja de botones flotantes: el primero ejecuta la primera opción de los controles de emergencia del mando según la fase («Empezar ya» en `lobby`, «Cerrar puja», «Que se quede», «Dar por listo», «Cerrar cartas» o «Saltar espera») y el segundo abre `mando-subasta.html`.
 
 ## subasta.html
 
@@ -167,6 +168,7 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 - **Controles de emergencia**, separados en su propio bloque: «Empezar sin los que faltan» (`lobby`), «Cerrar puja», «Que se quede con su regalo», «Dar por listo», «Saltar espera», «Cerrar el momento de las cartas» y «Reiniciar subasta» según la fase.
 - **Ejecutar carta** (emergencia, bloque aparte): elegir una carta disponible (ronda ≤ actual), ver su texto y objetivo(s), y «Ejecutar carta» solo en `abierta` o `cartas`; avisa de que si no se puede aplicar queda «Sin efecto». Las cartas de rondas futuras no se muestran.
 - Muestra las carteras.
+- Arriba tiene «← Volver al juego», que regresa a `puja.html` (conserva `demo=1` en modo de prueba).
 - Al terminar: «Subasta terminada» y «Nueva partida (borra puntos)».
 
 ## Enlaces y QR

@@ -164,4 +164,6 @@ En el proceso normal el organizador solo necesita «Comenzar la primera puja», 
 | Ejecutar carta | `abierta` o `cartas` | Ejecuta una carta disponible; si no se puede aplicar, «Sin efecto». |
 | Reiniciar subasta | Consola (siempre); mando (fuera de `final`) | Vuelve a repartir todo desde cero. |
 
+Además, en `puja.html` del celular del organizador (cuando el nombre elegido es Fredy) hay dos accesos flotantes al centro del lado derecho: el primero ejecuta la primera emergencia de la fase actual (la misma que encabeza el bloque de emergencia del mando) y el segundo abre el mando de la subasta, que tiene «← Volver al juego» para regresar a `puja.html`.
+
 Para empezar de cero después de la subasta, ver «Terminar, reiniciar y nueva partida» en [juego.md](juego.md).

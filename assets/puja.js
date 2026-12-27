@@ -144,7 +144,39 @@ function pantalla() {
           ${cartas.map(tarjetaCarta).join("")}
           <p class="micro">Nadie más ve esto.</p>
         </div>
-      </div>` : ""}`;
+      </div>` : ""}
+    ${botonesOrganizador()}`;
+}
+
+/* Accesos flotantes solo para el celular del organizador (nombre Fredy). */
+const NOMBRE_ORGANIZADOR = "Fredy";
+
+function esOrganizador() {
+  return !!yo && norm(yo) === norm(NOMBRE_ORGANIZADOR);
+}
+
+function urlBasePuja() {
+  const limpio = location.href.split(/[?#]/)[0];
+  return limpio.replace(/[^/]*$/, "");
+}
+
+function enlacePuja(pagina) {
+  return urlBasePuja() + pagina + (modoDemo() ? "?demo=1" : "");
+}
+
+function botonesOrganizador() {
+  if (!esOrganizador() || !S || !E || !sbVigente(S, E)) return "";
+  const e = sbPrimeraEmergencia(S);
+  if (!e) return "";
+  return `
+    <div class="org-flotantes" aria-label="Accesos rápidos del organizador">
+      <button class="org-btn gold" id="orgEmergencia" type="button" title="${esc(e.texto)}" aria-label="${esc(e.texto)}">
+        <span class="ico" aria-hidden="true">⚡</span><span>${esc(e.corto || e.texto)}</span>
+      </button>
+      <a class="org-btn" id="orgMando" href="${esc(enlacePuja("mando-subasta.html"))}" title="Ir al mando de la subasta" aria-label="Ir al mando de la subasta">
+        <span class="ico" aria-hidden="true">🕹</span><span>Mando</span>
+      </a>
+    </div>`;
 }
 
 function cuerpoFase() {
@@ -386,6 +418,22 @@ function enlazar() {
       ultimoHtml = "";
       pintar();
     });
+  });
+
+  const orgEmergencia = document.getElementById("orgEmergencia");
+  if (orgEmergencia) orgEmergencia.addEventListener("click", async () => {
+    const e = sbPrimeraEmergencia(S);
+    if (!e) return;
+    if (e.confirmar && !confirm(e.confirmar)) return;
+    orgEmergencia.disabled = true;
+    try {
+      const res = await sbHacerEmergencia(store, S);
+      aviso(res ? e.hecho : "No se pudo: revisa el estado.");
+    } catch (err) {
+      aviso("No se pudo: revisa la conexión.");
+    }
+    orgEmergencia.disabled = false;
+    pintar();
   });
 
   const btnCartas = document.getElementById("btnCartas");

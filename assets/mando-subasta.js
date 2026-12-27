@@ -70,14 +70,24 @@ function pintar() {
   }
 }
 
+function urlJuego() {
+  const limpio = location.href.split(/[?#]/)[0];
+  return limpio.replace(/[^/]*$/, "") + "puja.html" + (modoDemo() ? "?demo=1" : "");
+}
+
+function volverAlJuego() {
+  return `<a class="mando-btn wide ghost" href="${urlJuego()}" style="text-decoration:none;margin-top:0;margin-bottom:12px">← Volver al juego</a>`;
+}
+
 function panel() {
-  if (!S || !S.fase || !sbVigente(S, E)) return pantallaPreparar();
+  if (!S || !S.fase || !sbVigente(S, E)) return `${volverAlJuego()}${pantallaPreparar()}`;
   if (S.fase === "final") {
     return `
+      ${volverAlJuego()}
       <div class="mando-vacio"><h1>Subasta terminada</h1><p>El reparto final ya está en la tele.</p></div>
       <button class="mando-btn wide" id="nuevaPartida" type="button">Nueva partida (borra puntos)</button>`;
   }
-  return mando();
+  return `${volverAlJuego()}${mando()}`;
 }
 
 function pantallaPreparar() {

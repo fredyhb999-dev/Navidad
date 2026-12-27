@@ -745,6 +745,37 @@ function sbEnviarCarta(store, dueno, clave) {
   });
 }
 
+/* ---------- emergencia rápida ---------- */
+
+/* Primera opción del bloque de controles de emergencia del mando, según la fase. */
+function sbPrimeraEmergencia(s) {
+  const f = s && s.fase;
+  if (f === "lobby") {
+    return {
+      clave: "iniciar", texto: "Empezar sin los que faltan", corto: "Empezar ya",
+      confirmar: "¿Empezar la primera puja sin los que faltan?", hecho: "Primera puja abierta."
+    };
+  }
+  if (f === "puja") return { clave: "cerrar", texto: "Cerrar puja", hecho: "Puja cerrada con lo enviado." };
+  if (f === "revelada") return { clave: "queda", texto: "Que se quede con su regalo", corto: "Que se quede", hecho: "Se queda con su regalo." };
+  if (f === "abierta") return { clave: "listo", texto: "Dar por listo", hecho: "Listo: empieza el momento de las cartas." };
+  if (f === "cartas") return { clave: "cerrarCartas", texto: "Cerrar el momento de las cartas", corto: "Cerrar cartas", hecho: "Momento de las cartas cerrado." };
+  if (f === "acciones" || f === "espera") return { clave: "saltar", texto: "Saltar espera", hecho: "Espera saltada." };
+  return null;
+}
+
+function sbHacerEmergencia(store, s) {
+  const e = sbPrimeraEmergencia(s);
+  if (!e) return Promise.resolve(null);
+  if (e.clave === "iniciar") return sbIniciarRonda(store);
+  if (e.clave === "cerrar") return sbCerrar(store);
+  if (e.clave === "queda") return s.ganador ? sbCatafixia(store, s.ganador.nombre, false) : Promise.resolve(null);
+  if (e.clave === "listo") return sbDarPorListo(store);
+  if (e.clave === "cerrarCartas") return sbCerrarCartas(store);
+  if (e.clave === "saltar") return sbSaltarEspera(store);
+  return Promise.resolve(null);
+}
+
 /* ---------- avance, esperas y terminación ---------- */
 
 /* Toma el primer lote de la cola y abre una puja nueva. */
