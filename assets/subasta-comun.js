@@ -486,7 +486,7 @@ function sbAplicar(s, cartaId, objetivo) {
   if (!c || c.usada) return null;
   if ((s.ronda || 0) < (c.ronda || 1)) return null;
 
-  const ev = { clave: c.clave, dueno: c.dueno, objetivo: null, detalle: "" };
+  const ev = { clave: c.clave, dueno: c.dueno, objetivo: null, detalle: "", frase: "" };
 
   if (c.clave === "gula" || c.clave === "avaricia") {
     const lote = s.lotes[objetivo];
@@ -495,6 +495,9 @@ function sbAplicar(s, cartaId, objetivo) {
     s.lotes[objetivo] = { ...lote, dueno: c.dueno, ganado: s.ronda };
     ev.objetivo = antes;
     ev.detalle = lote.nombre;
+    ev.frase = c.clave === "gula"
+      ? `${c.dueno} se come el regalo de ${antes}.`
+      : `${c.dueno} le quita el regalo a ${antes}.`;
   } else if (c.clave === "envidia") {
     const mio = sbRegalos(s, c.dueno)[0];
     if (mio) {
@@ -504,6 +507,7 @@ function sbAplicar(s, cartaId, objetivo) {
       s.lotes[suyo.id] = { ...suyo, dueno: c.dueno };
       ev.objetivo = objetivo;
       ev.detalle = `${mio.nombre} por ${suyo.nombre}`;
+      ev.frase = `${c.dueno} cambia su regalo por el de ${objetivo}.`;
     } else {
       const lote = s.lotes[objetivo];
       if (!lote || !lote.dueno || lote.dueno === c.dueno) return null;
@@ -511,6 +515,7 @@ function sbAplicar(s, cartaId, objetivo) {
       s.lotes[objetivo] = { ...lote, dueno: c.dueno, ganado: s.ronda };
       ev.objetivo = antes;
       ev.detalle = lote.nombre;
+      ev.frase = `${c.dueno} le quita el regalo a ${antes}.`;
     }
   } else if (c.clave === "ira") {
     const lote = s.lotes[objetivo];
@@ -520,6 +525,7 @@ function sbAplicar(s, cartaId, objetivo) {
     s.orden.push(objetivo);
     ev.objetivo = antes;
     ev.detalle = lote.nombre;
+    ev.frase = `${c.dueno} quema el regalo de ${antes}. Vuelve a la subasta.`;
   } else if (c.clave === "lujuria") {
     if (!Array.isArray(objetivo) || objetivo.length !== 2) return null;
     const a = objetivo[0], b = objetivo[1];
@@ -531,6 +537,7 @@ function sbAplicar(s, cartaId, objetivo) {
     s.lotes[lb.id] = { ...lb, dueno: a };
     ev.objetivo = `${a} y ${b}`;
     ev.detalle = `${la.nombre} por ${lb.nombre}`;
+    ev.frase = `${c.dueno} obliga a ${a} y ${b} a intercambiar sus regalos.`;
   } else if (c.clave === "soberbia") {
     const mio = sbUltimoRegalo(s, c.dueno);
     if (!mio) return null;
@@ -538,6 +545,7 @@ function sbAplicar(s, cartaId, objetivo) {
     s.orden.push(mio.id);
     ev.objetivo = c.dueno;
     ev.detalle = mio.nombre;
+    ev.frase = `${c.dueno} pierde su último regalo.`;
   } else if (c.clave === "pereza") {
     const mio = sbUltimoRegalo(s, c.dueno);
     if (!mio) return null;
@@ -546,6 +554,7 @@ function sbAplicar(s, cartaId, objetivo) {
     s.sinPuja[c.dueno] = (s.ronda || 0) + 1;
     ev.objetivo = c.dueno;
     ev.detalle = mio.nombre;
+    ev.frase = `${c.dueno} devuelve su último regalo y no puja la siguiente ronda.`;
   } else {
     return null;
   }
@@ -591,7 +600,7 @@ function sbEjecutarCartaInterna(s, cartaId, objetivo, forzarSinEfecto) {
   let ev = sbAplicar(s, cartaId, obj);
 
   if (!ev && forzarSinEfecto) {
-    ev = { clave: c.clave, dueno: c.dueno, objetivo: null, detalle: "Sin efecto", sinEfecto: true };
+    ev = { clave: c.clave, dueno: c.dueno, objetivo: null, detalle: "Sin efecto", frase: "No se pudo aplicar.", sinEfecto: true };
     s.cartas[cartaId] = { ...s.cartas[cartaId], usada: true, usadaEn: s.ronda, sinEfecto: true };
   }
   if (!ev) return null;
@@ -720,10 +729,10 @@ function sbEnviarCarta(store, dueno, clave) {
   });
 }
 
-/* Botón del organizador: reparte al azar una carta a varios participantes
+/* Botón del organizador: reparte al azar cartas de poder a varios participantes
    distintos. Puede repetir tipo de carta y no respeta el tope de cartas
-   activas. Con el momento de las cartas abierto, las de poder se pueden usar
-   en esa misma ronda (se vuelve a pedir «Ya estoy listo»). */
+   activas. Con el momento de las cartas abierto, se pueden usar en esa misma
+   ronda (se vuelve a pedir «Ya estoy listo»). */
 function sbCartasAlAzar(store, cantidad) {
   let reparto = [];
   return sbTx(store, (s) => {
@@ -733,7 +742,7 @@ function sbCartasAlAzar(store, cantidad) {
     const total = nombres.length;
     const cuantas = Math.min(total, Math.floor(Number(cantidad) || 0));
     if (!total || cuantas < 1) return null;
-    const claves = Object.keys(SUB.cartas);
+    const claves = Object.keys(SUB.cartas).filter(k => SUB.cartas[k].tipo === "poder");
     if (!claves.length) return null;
     const destinos = barajar(nombres, Math.random).slice(0, cuantas);
     const f = s.fase;
@@ -743,16 +752,12 @@ function sbCartasAlAzar(store, cantidad) {
     destinos.forEach((dueno) => {
       const clave = claves[Math.floor(Math.random() * claves.length)];
       const dato = SUB.cartas[clave];
-      const inmediata = momentoAbierto && dato.tipo === "castigo";
       let ronda;
-      if (inmediata || f === "lobby") ronda = 1;
+      if (f === "lobby") ronda = 1;
       else if (f === "puja" || f === "revelada" || f === "abierta" || momentoAbierto) ronda = Math.max(1, actual);
       else ronda = Math.max(1, actual + 1);
-      if (inmediata) ronda = Math.max(1, actual);
-      const id = sbNuevaCarta(st, dueno, clave, dato.tipo, "host", ronda);
-      if (inmediata) {
-        sbEjecutarCartaInterna(st, id, null, true);
-      } else if (momentoAbierto) {
+      sbNuevaCarta(st, dueno, clave, dato.tipo, "host", ronda);
+      if (momentoAbierto) {
         if (!st.esperandoListo.includes(dueno)) st.esperandoListo = st.esperandoListo.concat(dueno);
         st.listos = (st.listos || []).filter(n => n !== dueno);
       }

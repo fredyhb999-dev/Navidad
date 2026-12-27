@@ -17,7 +17,8 @@ const datosListos = { estado: false, gente: false, votos: false };
 let tvAudio = null;
 let tvAudioActivo = false;
 let tvAvisoCarta = null;
-let tvVozTimer = null;
+let tvColaAvisos = [];
+let tvAnunciando = false;
 let tvEventosInicio = null;
 let tvEventosRonda = null;
 let tvEventosVistos = -1;
@@ -66,43 +67,77 @@ function tocarTimbreCartaTele() {
   });
 }
 
-function hablarTele(texto) {
+function hablarTele(texto, alTerminar) {
+  let terminado = false;
+  let respaldo = null;
+  const terminar = () => {
+    if (terminado) return;
+    terminado = true;
+    clearTimeout(respaldo);
+    if (typeof alTerminar === "function") alTerminar();
+  };
   try {
     const Voz = window.SpeechSynthesisUtterance;
-    if (!("speechSynthesis" in window) || typeof Voz === "undefined") return;
-    window.speechSynthesis.cancel();
+    if (!("speechSynthesis" in window) || typeof Voz === "undefined") {
+      respaldo = setTimeout(terminar, 800);
+      return;
+    }
     const u = new Voz(texto);
     u.lang = "es-MX";
     u.rate = 1;
     u.volume = 1;
+    u.onend = terminar;
+    u.onerror = terminar;
+    respaldo = setTimeout(terminar, Math.max(6000, texto.length * 140 + 1500));
     window.speechSynthesis.speak(u);
-  } catch (e) {}
+  } catch (e) {
+    respaldo = setTimeout(terminar, 800);
+  }
+}
+
+function siguienteAvisoCartaTele() {
+  if (!tvColaAvisos.length) {
+    tvAnunciando = false;
+    tvAvisoCarta = null;
+    return;
+  }
+  tvAnunciando = true;
+  const aviso = tvColaAvisos.shift();
+  tvAvisoCarta = { texto: aviso, hasta: Date.now() + 30000 };
+  const ctx = audioTele();
+  const largarVoz = () => {
+    hablarTele(aviso, () => {
+      setTimeout(() => {
+        if (!tvAnunciando) return;
+        siguienteAvisoCartaTele();
+        pintar();
+      }, 300);
+    });
+  };
+  if (ctx && ctx.state === "running") {
+    tocarTimbreCartaTele();
+    setTimeout(largarVoz, 380);
+  } else {
+    if (ctx) {
+      ctx.resume().then(() => {
+        tvAudioActivo = ctx.state === "running";
+        if (tvAudioActivo) {
+          tocarTimbreCartaTele();
+          pintar();
+        }
+      }).catch(() => {});
+    }
+    setTimeout(largarVoz, 0);
+  }
+  pintar();
 }
 
 function anunciarCartaTele(nuevos) {
   if (!nuevos || !nuevos.length) return;
-  const etiquetas = nuevos.map(ev => {
-    const n = nombreCarta(ev.clave);
-    return ev.sinEfecto ? n + " (sin efecto)" : n;
+  nuevos.forEach(ev => {
+    tvColaAvisos.push(`${nombreCarta(ev.clave)}: ${fraseEvento(ev)}`);
   });
-  const varias = etiquetas.length > 1;
-  const texto = (varias ? "Se están aplicando cartas: " : "Se está aplicando una carta: ") + etiquetas.join(" · ");
-  const voz = (varias ? "Se están aplicando cartas: " : "Se está aplicando una carta: ") + etiquetas.join(", ");
-  tvAvisoCarta = { texto, hasta: Date.now() + 4500 };
-  const ctx = audioTele();
-  if (ctx && ctx.state === "running") {
-    tocarTimbreCartaTele();
-  } else if (ctx) {
-    ctx.resume().then(() => {
-      tvAudioActivo = ctx.state === "running";
-      if (tvAudioActivo) {
-        tocarTimbreCartaTele();
-        pintar();
-      }
-    }).catch(() => {});
-  }
-  clearTimeout(tvVozTimer);
-  tvVozTimer = setTimeout(() => hablarTele(voz), 420);
+  if (!tvAnunciando) siguienteAvisoCartaTele();
 }
 
 function revisarEventosCartasTele(sub) {
@@ -267,15 +302,18 @@ function nombreCarta(clave) {
   return (SUB.cartas[clave] || {}).nombre || clave;
 }
 
-function detalleEvento(ev) {
-  return `${esc(ev.dueno || "")}${ev.objetivo ? ` → ${esc(ev.objetivo)}` : ""}${ev.detalle ? ` · ${esc(ev.detalle)}` : ""}`;
+function fraseEvento(ev) {
+  if (!ev) return "";
+  if (ev.frase) return ev.frase;
+  if (ev.sinEfecto) return "No se pudo aplicar.";
+  return `${ev.dueno || ""}${ev.objetivo ? ` → ${ev.objetivo}` : ""}${ev.detalle ? ` · ${ev.detalle}` : ""}`;
 }
 
 function eventosConsola() {
   const eventos = S.eventos || [];
   if (!eventos.length) return `<p class="micro">Todavía no se ejecutó ninguna carta en esta ronda.</p>`;
   return `<ul class="eventos-consola">
-    ${eventos.map(ev => `<li class="${ev.sinEfecto ? "sin-efecto" : ""}"><b>${esc(nombreCarta(ev.clave))}</b> ${detalleEvento(ev)}</li>`).join("")}
+    ${eventos.map(ev => `<li class="${ev.sinEfecto ? "sin-efecto" : ""}"><b>${esc(nombreCarta(ev.clave))}</b> ${esc(fraseEvento(ev))}</li>`).join("")}
   </ul>`;
 }
 
@@ -599,8 +637,7 @@ function listaEventosTV() {
     ${eventos.map(ev => `
       <div class="sub-evento ${ev.sinEfecto ? "sin-efecto" : ""}">
         <b>${esc(nombreCarta(ev.clave))}</b>
-        <span>${esc(ev.dueno || "")}${ev.objetivo ? ` → ${esc(ev.objetivo)}` : ""}</span>
-        ${ev.detalle ? `<em>${esc(ev.detalle)}</em>` : ""}
+        <span>${esc(fraseEvento(ev))}</span>
       </div>`).join("")}
   </div>`;
 }

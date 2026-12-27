@@ -171,13 +171,13 @@ function botonesOrganizador() {
   return `
     <div class="org-flotantes" aria-label="Accesos rápidos del organizador">
       <button class="org-btn gold" id="orgEmergencia" type="button" title="${esc(e.texto)}" aria-label="${esc(e.texto)}">
-        <span class="ico" aria-hidden="true">⚡</span><span>${esc(e.corto || e.texto)}</span>
+        <span class="ico" aria-hidden="true">⚡</span>
       </button>
       <a class="org-btn" id="orgMando" href="${esc(enlacePuja("mando-subasta.html"))}" title="Ir al mando de la subasta" aria-label="Ir al mando de la subasta">
-        <span class="ico" aria-hidden="true">🕹</span><span>Mando</span>
+        <span class="ico" aria-hidden="true">🕹</span>
       </a>
-      <button class="org-btn" id="orgCartasAzar" type="button" title="Mandar cartas al azar" aria-label="Mandar cartas al azar">
-        <span class="ico" aria-hidden="true">🃏</span><span>Cartas al azar</span>
+      <button class="org-btn" id="orgCartasAzar" type="button" title="Mandar cartas de poder al azar" aria-label="Mandar cartas de poder al azar">
+        <span class="ico" aria-hidden="true">🎲</span>
       </button>
     </div>`;
 }
@@ -192,7 +192,7 @@ function pedirCartasAzar() {
     caja.innerHTML = `
       <div class="carta-caja">
         <div class="carta-cabeza"><b>Cartas al azar</b><button type="button" data-cerrar aria-label="Cerrar">✕</button></div>
-        <p class="micro">Se repartirán cartas al azar entre participantes distintos. Máximo ${max}.</p>
+        <p class="micro">Se repartirán cartas de poder al azar entre participantes distintos. Máximo ${max}.</p>
         <div class="campo" style="margin-top:10px">
           <label for="orgCantidad">¿Cuántas cartas quieres mandar?</label>
           <input id="orgCantidad" type="number" inputmode="numeric" min="1" max="${max}" step="1" value="1">

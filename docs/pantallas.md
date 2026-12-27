@@ -130,10 +130,11 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
   - `final`: «Subasta terminada».
 - **Tus regalos**: lista de lotes ganados con su contenido si están abiertos o «cerrado» si no.
 - **Cartas**: botón flotante 🃏 con el número de cartas sin usar; abre la ventana «Tus cartas». Las de castigo solo muestran su texto y que se cumplen solas. Las de poder muestran cuándo estarán disponibles, si están vencidas (se ejecutarán solas al empezar el momento de las cartas), o sus objetivos y «Usar» solo en `cartas` y si la ronda ya llegó a la de la carta; después de «Ya estoy listo» ya no se pueden usar. Si no hay objetivo válido, indica que no se puede aplicar ahora. Lujuria pide dos objetivos.
-- **Accesos del organizador**: si el nombre elegido en ese teléfono es Fredy, aparecen al centro del lado derecho tres botones flotantes:
-  - El primero ejecuta la primera opción de los controles de emergencia del mando según la fase («Empezar ya» en `lobby`, «Cerrar puja», «Que se quede», «Dar por listo», «Cerrar cartas» o «Saltar espera»).
-  - El segundo («Mando») abre `mando-subasta.html`.
-  - El tercero («Cartas al azar») pregunta cuántas cartas mandar (de 1 al número de participantes) y reparte al azar una carta a cada participante distinto, incluido Fredy: pueden repetirse cartas y no hay tope de cartas acumuladas. En `lobby` quedan para la ronda 1; en `puja`, `revelada` o `abierta`, para la ronda actual; en `acciones` o `espera`, para la siguiente. Con el momento de las cartas abierto, los castigos se ejecutan al instante y las cartas de poder se dan para esa ronda; si el destinatario ya había pulsado «Ya estoy listo», se le quita ese «listo» y se le pide otra vez para que pueda usar la carta. Al terminar muestra un aviso con quién recibió qué. Esta regla de desmarcar «Ya estoy listo» es solo para este botón; «Enviar carta» manual no cambia.
+- **Accesos del organizador**: si el nombre elegido en ese teléfono es Fredy, aparecen al centro del lado derecho tres botones redondos solo con icono:
+  - **⚡** ejecuta la primera opción de los controles de emergencia del mando según la fase («Empezar sin los que faltan» en `lobby`, «Cerrar puja», «Que se quede con su regalo», «Dar por listo», «Cerrar el momento de las cartas» o «Saltar espera»).
+  - **🕹** abre `mando-subasta.html`.
+  - **🎲** pregunta cuántas cartas de poder mandar (de 1 al número de participantes) y reparte al azar una carta de poder (Gula, Envidia, Avaricia, Ira o Lujuria) a cada participante distinto, incluido Fredy: pueden repetirse cartas, nunca manda castigos y no hay tope de cartas acumuladas. En `lobby` quedan para la ronda 1; en `puja`, `revelada` o `abierta`, para la ronda actual; en `acciones` o `espera`, para la siguiente. Con el momento de las cartas abierto se dan para esa ronda; si el destinatario ya había pulsado «Ya estoy listo», se le quita ese «listo» y se le pide otra vez para que pueda usar la carta. Al terminar muestra un aviso con quién recibió qué. Esta regla de desmarcar «Ya estoy listo» es solo para este botón; «Enviar carta» manual no cambia.
+  - Los botones llevan su descripción como texto de accesibilidad y ayuda (no visible).
 
 ## subasta.html
 
@@ -141,7 +142,7 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 
 - Si no hay subasta válida: «La subasta se arma sola» con las direcciones de celulares y tele.
 - Con subasta: fase, ronda, jugadores, tasa y aviso «Última ronda» si hay terminación pendiente. Paneles:
-  - **Estado**: lote actual, pista y lo que corresponde a la fase: en `lobby`, cuántos ya están en la puja, quiénes faltan por llegar y si ya están todos; en `puja`, pujas enviadas de habilitados; en `revelada`, ganador y monto; en `abierta`, qué se abrió y si la pausa de catafixia sigue en curso; en `cartas`, cuántos ya están listos, quiénes faltan y la lista de eventos de la ronda; en `acciones`, la lista de eventos; en `espera`, que la siguiente puja está por comenzar. Si la puja quedó desierta, lo avisa.
+  - **Estado**: lote actual, pista y lo que corresponde a la fase: en `lobby`, cuántos ya están en la puja, quiénes faltan por llegar y si ya están todos; en `puja`, pujas enviadas de habilitados; en `revelada`, ganador y monto; en `abierta`, qué se abrió y si la pausa de catafixia sigue en curso; en `cartas`, cuántos ya están listos, quiénes faltan y la lista de eventos de la ronda con las mismas frases claras que la tele; en `acciones`, la lista de eventos; en `espera`, que la siguiente puja está por comenzar. Si la puja quedó desierta, lo avisa.
   - **Control**: botones normales según la fase: «Comenzar la primera puja» en `lobby`, desactivado hasta que llegaron todos, y «Terminar subasta» (con confirmación) desde la primera puja; en `espera` termina al momento y en las demás fases marca la última ronda. Con terminación pendiente se muestra desactivado como «Terminación pendiente · última ronda». Ya con todos en la puja, «Comenzar la primera puja» adelanta el inicio; si no se pulsa, la primera puja empieza sola a los 2 minutos.
   - **Controles de emergencia**: «Empezar sin los que faltan» (`lobby`), «Cerrar puja» (`puja`), «Que se quede con su regalo» (`revelada`), «Dar por listo» (`abierta`), «Saltar espera» (`abierta` con pausa activa, `acciones` o `espera`), «Cerrar el momento de las cartas» (`cartas`) y «Reiniciar subasta» (siempre en la consola).
   - **Carteras**: invitado, SnowCoins, regalos y cartas activas.
@@ -156,12 +157,12 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 - `puja`: ronda, lote, pista y «x de y ya enviaron».
 - `revelada`: ganador y monto.
 - `abierta`: dueño, qué le tocó y, durante la pausa de catafixia, la cuenta atrás de 30 segundos; después, que espera a que pulse «Listo para continuar».
-- `cartas`: lista de eventos de la ronda (una por renglón, con dueño, objetivo y detalle; las «Sin efecto» se distinguen) y cuántos ya están listos.
+- `cartas`: lista de eventos de la ronda (una por renglón, con el nombre de la carta y una frase clara de lo que hizo, sin número de caja; las «Sin efecto» se distinguen) y cuántos ya están listos.
 - `acciones`: cuenta atrás de 5 minutos y, si las hubo, la lista de eventos de la ronda.
 - `espera`: «La siguiente puja está por comenzar» con la cuenta atrás de 2 minutos.
 - `final`: «Así quedó el reparto» con los regalos de cada quien.
 - A la derecha, siempre: carteras con SnowCoins y número de regalos.
-- **Aviso de cartas**: cuando se ejecuta una carta (automática, manual o por emergencia), la tele muestra un aviso «Se está aplicando una carta: [nombre]» durante unos segundos, toca un timbre y, si el navegador lo permite, lo anuncia con voz. Para que el navegador deje reproducir audio hace falta pulsar una vez el botón «🔊 Activar sonido» al abrir la tele; después queda activo mientras la tele siga abierta. Los avisos ya existentes al abrir la tele no se reproducen.
+- **Aviso de cartas**: cuando se ejecuta una carta (automática, manual o por emergencia), la tele muestra un aviso con la frase de lo que hizo (por ejemplo, «Se está aplicando Gula: Ana se come el regalo de Beto.»), toca un timbre y, si el navegador lo permite, lee la frase completa con voz. Si se ejecutan varias cartas, se forman en una cola: termina de decir una frase y hasta entonces empieza la siguiente, sin interrumpir la voz. Para que el navegador deje reproducir audio hace falta pulsar una vez el botón «🔊 Activar sonido» al abrir la tele; después queda activo mientras la tele siga abierta. Los avisos ya existentes al abrir la tele no se reproducen.
 - Arriba se muestra «Última ronda» mientras hay terminación pendiente. La tele dispara sola el avance vencido y actualiza las cuentas atrás cada medio segundo; es la única pantalla de la subasta que muestra relojes.
 
 ## mando-subasta.html
