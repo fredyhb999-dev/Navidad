@@ -88,6 +88,19 @@ function sbNuevoLote(s) {
   return id;
 }
 
+/* Caja de catafixia extra: solo se usa si por alguna razón no queda ninguna libre. */
+function sbNuevaCaja(s) {
+  s.seqLotes = (s.seqLotes || 0) + 1;
+  const id = "L" + s.seqLotes;
+  if (!s.lotes) s.lotes = {};
+  s.lotes[id] = {
+    id, nombre: "Caja extra", tipo: "catafixia",
+    dueno: null, abierto: false, ganado: 0,
+    pista: sbFrase(), contenido: sbFrase()
+  };
+  return id;
+}
+
 /* La cola siempre tiene al menos un lote listo para la siguiente puja. */
 function sbAsegurarCola(s) {
   if (!s.lotes) s.lotes = {};
@@ -359,7 +372,7 @@ function sbCerrar(store) {
 
 /* ---------- catafixia y apertura ---------- */
 
-function sbCatafixia(store, nombre, cajaId) {
+function sbCatafixia(store, nombre, cambiar) {
   return sbTx(store, (s) => {
     if (!sbVersionValida(s)) return null;
     if (!s.ganador || s.ganador.nombre !== nombre || s.fase !== "revelada") return null;
@@ -370,9 +383,11 @@ function sbCatafixia(store, nombre, cajaId) {
     st.esperandoListo = [];
     st.listos = [];
 
-    if (cajaId) {
-      const caja = st.lotes[cajaId];
-      if (!caja || caja.tipo !== "catafixia" || caja.dueno) return null;
+    if (cambiar) {
+      let libres = Object.values(st.lotes).filter(l => l.tipo === "catafixia" && !l.dueno);
+      if (!libres.length) libres = [st.lotes[sbNuevaCaja(st)]];
+      const caja = libres[Math.floor(Math.random() * libres.length)];
+      const cajaId = caja.id;
       st.lotes = {
         ...st.lotes,
         [st.loteActual]: {

@@ -122,8 +122,8 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 - **Por fase**:
   - `lobby`: «Ya estás dentro» con los puntos convertidos a SnowCoins y «La primera puja está por comenzar.».
   - `puja`: ronda, lote, pista y «x de y ya enviaron» (pujas enviadas y «No puja» de los habilitados). Campo para la puja (mínimo 100 SC, máximo la cartera) con «Enviar puja», «Guardar puja» y «No puja». «Guardar puja» deja un borrador que se puede cambiar; «Enviar puja» y «No puja» cierran la decisión y ya no se cambian. Avisa si no puede pujar por Pereza o por tener menos de 100 SC.
-  - `revelada`: los demás ven quién ganó y por cuánto. El ganador elige una caja y «Catafixia», o «Me quedo con mi regalo». Si ya no quedan cajas, solo puede quedarse con su regalo.
-  - `abierta`: el dueño ve qué le tocó y «Listo para continuar»; el botón aparece bloqueado, sin reloj, durante la pausa de 1 minuto si cambió por una caja. Los demás ven quién abrió su regalo.
+  - `revelada`: los demás ven quién ganó y por cuánto. El ganador ve «Cambia tu regalo» (la app elige una caja de catafixia libre al azar, sin selector de caja) o «Me quedo con mi regalo».
+  - `abierta`: el dueño ve qué le tocó y «Listo para continuar»; el botón aparece bloqueado, sin reloj, durante la pausa de 1 minuto si cambió su regalo. Los demás ven quién abrió su regalo.
   - `cartas`: quien tiene cartas de poder disponibles ve «Ya estoy listo» y puede usar cartas desde el botón 🃏; si ya pulsó, ve «Ya estás listo». Quien no tiene cartas ve un mensaje de espera.
   - `acciones`: «Acciones en vivo» (sin reloj).
   - `espera`: «La siguiente puja está por comenzar» (sin reloj).

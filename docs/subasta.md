@@ -83,9 +83,10 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 ## Catafixia
 
-- En cuanto gana un lote, el ganador elige en su celular entre «Catafixia» (cambiarlo por una caja de catafixia sin dueño) o «Me quedo con mi regalo».
+- En cuanto gana un lote, el ganador elige en su celular entre «Cambia tu regalo» (lo cambia por una caja de catafixia sin dueño, elegida al azar por la app) o «Me quedo con mi regalo». No se elige caja por número.
 - Si se lo queda, el lote se abre y se muestra su contenido; «Listo para continuar» se habilita al momento.
-- Si cambia por una caja: la caja pasa a ser suya y se abre; el lote que ganó se convierte en una caja de catafixia sin dueño, con frases nuevas, disponible para los siguientes ganadores. Hay una pausa fija de 1 minuto antes de habilitar «Listo para continuar»; en la tele se ve el regalo abierto y la cuenta atrás.
+- Si cambia su regalo: la caja que le toca pasa a ser suya y se abre; el lote que ganó se convierte en una caja de catafixia sin dueño, con frases nuevas, disponible para los siguientes ganadores. Hay una pausa fija de 1 minuto antes de habilitar «Listo para continuar»; en la tele se ve el regalo abierto y la cuenta atrás.
+- Siempre hay cajas de catafixia: si por alguna razón no quedara ninguna libre, la app crea una nueva para el cambio.
 - El cambio no mueve SnowCoins. La decisión se toma una sola vez.
 - Cuando el ganador pulsa «Listo para continuar», empieza el momento de las cartas. Si no está listo tras la pausa, sigue esperando a que pulse.
 - Emergencias: «Que se quede con su regalo» en `revelada` (decide por él); «Dar por listo» en `abierta` (empieza el momento de las cartas aunque la pausa siga o no haya pulsado); «Saltar espera» en `abierta` con la pausa activa solo quita el tiempo restante y habilita «Listo para continuar» (no inicia las cartas por sí solo).

@@ -236,25 +236,11 @@ function bloqueGanador() {
       <p class="micro">Por ${S.ganador.monto} SC. Ahora decide su catafixia.</p></div>`;
   }
 
-  const cajas = Object.values(S.lotes).filter(l => l.tipo === "catafixia" && !l.dueno);
-  if (!cajas.length) {
-    return `
-      <div class="round-tag">Ganaste</div>
-      <h2>${S.ganador.monto} SC por tu regalo</h2>
-      <p class="micro">Ya no quedan cajas de catafixia: te quedas con este regalo.</p>
-      <button class="seal" id="btnQueda" type="button">Me quedo con mi regalo</button>`;
-  }
   return `
     <div class="round-tag">Ganaste</div>
     <h2>${S.ganador.monto} SC por tu regalo</h2>
     <p class="micro">Es tuyo… si no te tiembla el pulso.</p>
-    <div class="controls" style="margin-top:12px">
-      <div class="campo" style="flex:1;min-width:140px">
-        <label for="cajaSel">Cambiar por una caja</label>
-        <select id="cajaSel">${cajas.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join("")}</select>
-      </div>
-      <button class="seal" id="btnCambiar" type="button" style="margin-top:0">Catafixia</button>
-    </div>
+    <button class="seal" id="btnCambiar" type="button">Cambia tu regalo</button>
     <button class="seal ghost" id="btnQueda" type="button">Me quedo con mi regalo</button>
     <p class="micro">A ciegas: no sabes qué hay en la caja. Tu regalo se queda en la zona.</p>`;
 }
@@ -450,14 +436,13 @@ function enlazar() {
 
   const cambiar = document.getElementById("btnCambiar");
   if (cambiar) cambiar.addEventListener("click", async () => {
-    const caja = document.getElementById("cajaSel").value;
-    const res = await sbCatafixia(store, yo, caja);
-    aviso(res ? "Catafixia hecha." : "No se pudo cambiar.");
+    const res = await sbCatafixia(store, yo, true);
+    aviso(res ? "Regalo cambiado." : "No se pudo cambiar.");
   });
 
   const queda = document.getElementById("btnQueda");
   if (queda) queda.addEventListener("click", async () => {
-    const res = await sbCatafixia(store, yo, null);
+    const res = await sbCatafixia(store, yo, false);
     aviso(res ? "Te quedaste con tu regalo." : "No se pudo.");
   });
 
