@@ -127,8 +127,8 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
   - `cartas`: quien tiene cartas de poder disponibles ve «Ya estoy listo» y puede usar cartas desde el botón 🃏; si ya pulsó, ve «Ya estás listo». Quien no tiene cartas ve un mensaje de espera.
   - `acciones`: «Acciones en vivo» (sin reloj).
   - `espera`: «La siguiente puja está por comenzar» (sin reloj).
-  - `final`: «Subasta terminada».
-- **Tus regalos**: lista de lotes ganados con su contenido si están abiertos o «cerrado» si no.
+  - `final`: «Subasta terminada» y «Gracias por jugar.» (sin lista de regalos).
+- **Tus regalos**: lista de lotes ganados con su contenido si están abiertos o «cerrado» si no; se muestra durante la subasta, pero no en `final`.
 - **Cartas**: botón flotante 🃏 con el número de cartas sin usar; abre la ventana «Tus cartas». Las de castigo solo muestran su texto y que se cumplen solas. Las de poder muestran cuándo estarán disponibles, si están vencidas (se ejecutarán solas al empezar el momento de las cartas), o sus objetivos y «Usar» solo en `cartas` y si la ronda ya llegó a la de la carta; después de «Ya estoy listo» ya no se pueden usar. Si no hay objetivo válido, indica que no se puede aplicar ahora. Lujuria pide dos objetivos.
 - **Accesos del organizador**: si el nombre elegido en ese teléfono es Fredy, aparecen al centro del lado derecho tres botones redondos solo con icono:
   - **⚡** ejecuta la primera opción de los controles de emergencia del mando según la fase («Empezar sin los que faltan» en `lobby`, «Cerrar puja», «Que se quede con su regalo», «Dar por listo», «Cerrar el momento de las cartas» o «Saltar espera»).
@@ -160,8 +160,8 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 - `cartas`: lista de eventos de la ronda (una por renglón, con el nombre de la carta y una frase clara de lo que hizo, sin número de caja; las «Sin efecto» se distinguen) y cuántos ya están listos.
 - `acciones`: cuenta atrás de 5 minutos y, si las hubo, la lista de eventos de la ronda.
 - `espera`: «La siguiente puja está por comenzar» con la cuenta atrás de 2 minutos.
-- `final`: «Así quedó el reparto» con los regalos de cada quien.
-- A la derecha, siempre: carteras con SnowCoins y número de regalos.
+- `final`: «Subasta terminada» (sin reparto final).
+- No muestra carteras, saldos ni reparto final: la columna derecha queda vacía para que se vea el fondo navideño. El contenido va en la columna izquierda, alineado arriba y debajo del encabezado.
 - **Aviso de cartas**: cuando se ejecuta una carta (automática, manual o por emergencia), la tele muestra un aviso con la frase de lo que hizo (por ejemplo, «Se está aplicando Gula: Ana se come el regalo de Beto.»), toca un timbre y, si el navegador lo permite, lee la frase completa con voz. Si se ejecutan varias cartas, se forman en una cola: termina de decir una frase y hasta entonces empieza la siguiente, sin interrumpir la voz. Para que el navegador deje reproducir audio hace falta pulsar una vez el botón «🔊 Activar sonido» al abrir la tele; después queda activo mientras la tele siga abierta. Los avisos ya existentes al abrir la tele no se reproducen.
 - Arriba se muestra «Última ronda» mientras hay terminación pendiente. La tele dispara sola el avance vencido y actualiza las cuentas atrás cada medio segundo; es la única pantalla de la subasta que muestra relojes.
 

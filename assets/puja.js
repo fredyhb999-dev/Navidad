@@ -134,7 +134,7 @@ function pantalla() {
         ? `<p class="castigo-aviso"><b>Última ronda.</b> La subasta termina al completar esta ronda.</p>`
         : ""}
       ${cuerpoFase()}
-      ${regalos.length ? bloqueRegalos(regalos) : ""}
+      ${regalos.length && S.fase !== "final" ? bloqueRegalos(regalos) : ""}
     </article>
     ${verCartas ? `<button class="btn-cartas" id="btnCartas" type="button" title="Mis cartas" aria-label="Mis cartas">🃏<span>${cartas.length}</span></button>` : ""}
     ${verCartas && cartasAbiertas ? `

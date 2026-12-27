@@ -932,7 +932,7 @@ body.modo-tv{
 .modo-tv #app{flex:1;min-height:0;display:flex}
 .modo-tv .tv-marco{flex:1;display:flex;flex-direction:column;min-height:0;width:100%}
 .modo-tv .tv-top{padding:14px clamp(20px,4vw,56px) 4px;flex:0 0 auto}
-.modo-tv .sub-tv{flex:1;min-height:0;padding:clamp(14px,3vh,40px) clamp(20px,5vw,80px);align-items:center}
+.modo-tv .sub-tv{flex:1;min-height:0;padding:clamp(6px,1.2vh,16px) clamp(20px,5vw,80px) clamp(14px,3vh,40px);align-items:start}
 
 /* Opciones de los selectores legibles en todas las páginas */
 select{color-scheme:light}

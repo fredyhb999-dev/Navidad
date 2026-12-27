@@ -61,7 +61,7 @@ Están en `SUB` (`assets/subasta-datos.js`):
 | `cartas` | Momento de las cartas: se ejecutan y muestran las automáticas y las vencidas; cada integrante con cartas de poder disponibles puede usar las que quiera y pulsa «Ya estoy listo». Emergencia: «Cerrar el momento de las cartas». |
 | `acciones` | 5 minutos de acciones en vivo. La tele marca la cuenta atrás; al llegar a cero sigue sola. Emergencia: «Saltar espera». |
 | `espera` | 2 minutos antes de la siguiente puja. La tele marca la cuenta atrás; al llegar a cero empieza sola la siguiente puja. Emergencia: «Saltar espera». |
-| `final` | La subasta terminó y el reparto queda a la vista. |
+| `final` | La subasta terminó; el reparto final queda en la consola y en el mando. |
 
 ## Pujas
 
@@ -146,8 +146,8 @@ Están en `SUB` (`assets/subasta-datos.js`):
 - «Terminar subasta» está en la consola y en el mando, no aparece en `lobby` y pide confirmación.
 - En una ronda (`puja`, `revelada`, `abierta`, `cartas` o `acciones`): la ronda actual se juega completa (incluido el momento de las cartas y los 5 minutos de acciones en vivo) y después se reparte sin la espera de 2 minutos. Mientras está pendiente se indica «Última ronda».
 - En la espera de 2 minutos (`espera`): termina y reparte al momento.
-- En `final`: las cajas de catafixia que quedaron sin dueño se reparten al azar entre los invitados y se abren para que todos vean su contenido. Los lotes de subasta que quedaron sin dueño se dejan como están.
-- El reparto final se ve en la consola, en la tele de la subasta y en el mando de la subasta.
+- En `final`: las cajas de catafixia que quedaron sin dueño se reparten al azar entre los invitados y se abren. Los lotes de subasta que quedaron sin dueño se dejan como están.
+- El reparto final se ve en la consola y en el mando de la subasta. La tele y los celulares de los invitados no muestran carteras ni el reparto final.
 
 ## Controles normales y de emergencia
 

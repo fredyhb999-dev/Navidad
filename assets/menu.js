@@ -161,7 +161,7 @@ function grupos() {
         { titulo: "Tele del juego", etiqueta: "Sala", simbolo: "📺", pagina: "tele.html",
           texto: "La sala durante la misión: rondas, votaciones y tabla de puntos." },
         { titulo: "Tele de la subasta", etiqueta: "Sala", simbolo: "📺", pagina: "subasta.html", extra: { tv: "1" },
-          texto: "La sala durante la subasta: lote, ganador, regalo abierto, cartas, cuentas atrás y reparto final." }
+          texto: "La sala durante la subasta: lote, ganador, regalo abierto, cartas y cuentas atrás." }
       ]
     }
   ];

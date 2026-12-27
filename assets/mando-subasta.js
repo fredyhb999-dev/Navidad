@@ -84,7 +84,7 @@ function panel() {
   if (S.fase === "final") {
     return `
       ${volverAlJuego()}
-      <div class="mando-vacio"><h1>Subasta terminada</h1><p>El reparto final ya está en la tele.</p></div>
+      <div class="mando-vacio"><h1>Subasta terminada</h1><p>El reparto final está en la consola.</p></div>
       <button class="mando-btn wide" id="nuevaPartida" type="button">Nueva partida (borra puntos)</button>`;
   }
   return `${volverAlJuego()}${mando()}`;

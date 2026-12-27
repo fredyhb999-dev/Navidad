@@ -360,7 +360,7 @@ function panelEstado() {
   } else if (f === "espera") {
     extra = `<p class="lead">La siguiente puja está por comenzar. La tele muestra la cuenta atrás y la puja empieza sola.</p>`;
   } else if (f === "final") {
-    extra = `<p class="lead">Subasta terminada. Las cajas sin dueño se repartieron al azar y el reparto final está en la tele.</p>`;
+    extra = `<p class="lead">Subasta terminada. Las cajas sin dueño se repartieron al azar; el reparto final está en este panel y en el mando.</p>`;
   }
 
   if (S.desierta && S.lotes[S.desierta] && ["cartas", "acciones", "espera"].includes(f)) {
@@ -394,7 +394,7 @@ function panelControl() {
       ? "Ya están todos. Puedes adelantar el inicio con «Comenzar la primera puja»; si no, la primera puja empieza sola. Las siguientes se abren solas."
       : "Se activa cuando lleguen todos. Si alguien no va a llegar, usa «Empezar sin los que faltan» en los controles de emergencia.";
   } else if (f === "final") {
-    nota = "Subasta terminada: el reparto final está en la tele.";
+    nota = "Subasta terminada: el reparto final está en este panel y en el mando.";
   } else if (f === "espera") {
     nota = pendiente
       ? "Última ronda: la subasta termina al completar esta ronda."
@@ -723,32 +723,14 @@ function vistaTV() {
   } else if (f === "final") {
     centro = `
       <div class="sub-kicker">Fin de la subasta</div>
-      <h1>Así quedó el reparto</h1>`;
+      <h1>Subasta terminada</h1>`;
   }
-
-  const carteras = sbNombres(S).map(n => {
-    const regalos = sbRegalos(S, n);
-    return `<li>
-      <span class="n">${esc(n)}</span>
-      <span class="sc">${S.cartera[n] || 0} SC</span>
-      <span class="rg">${regalos.length}</span>
-    </li>`;
-  }).join("");
 
   return `
     <div class="tv-marco">
       ${cabeceraTV()}
       <div class="sub-tv">
         <div class="sub-izq">${centro}</div>
-        <aside class="sub-der">
-          <div class="sub-panel">
-            <h2>Carteras <span>REGALOS</span></h2>
-            <ul>${carteras}</ul>
-          </div>
-          ${S.fase === "final" ? `<div class="sub-panel sub-final">
-            ${sbNombres(S).map(n => `<div><b>${esc(n)}</b>${sbRegalos(S, n).map(l => `<span>${esc(l.nombre)}: ${esc(l.contenido)}</span>`).join("")}</div>`).join("")}
-          </div>` : ""}
-        </aside>
       </div>
     </div>`;
 }
