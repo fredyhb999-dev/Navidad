@@ -123,7 +123,7 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
   - `lobby`: «Ya estás dentro» con los puntos convertidos a SnowCoins y «La primera puja está por comenzar.».
   - `puja`: ronda, lote, pista y «x de y ya enviaron» (pujas enviadas y «No puja» de los habilitados). Campo para la puja (mínimo 100 SC, máximo la cartera) con «Enviar puja», «Guardar puja» y «No puja». «Guardar puja» deja un borrador que se puede cambiar; «Enviar puja» y «No puja» cierran la decisión y ya no se cambian. Avisa si no puede pujar por Pereza o por tener menos de 100 SC.
   - `revelada`: los demás ven quién ganó y por cuánto. El ganador ve «Cambia tu regalo» (la app elige una caja de catafixia libre al azar, sin selector de caja) o «Me quedo con mi regalo».
-  - `abierta`: el dueño ve qué le tocó y «Listo para continuar»; el botón aparece bloqueado, sin reloj, durante la pausa de 1 minuto si cambió su regalo. Los demás ven quién abrió su regalo.
+  - `abierta`: el dueño ve qué le tocó y «Listo para continuar»; el botón aparece bloqueado, sin reloj, durante la pausa de 30 segundos si cambió su regalo. Los demás ven quién abrió su regalo.
   - `cartas`: quien tiene cartas de poder disponibles ve «Ya estoy listo» y puede usar cartas desde el botón 🃏; si ya pulsó, ve «Ya estás listo». Quien no tiene cartas ve un mensaje de espera.
   - `acciones`: «Acciones en vivo» (sin reloj).
   - `espera`: «La siguiente puja está por comenzar» (sin reloj).
@@ -151,7 +151,7 @@ Cabecera con el título de la noche, la fase, la ronda actual, invitados, conect
 - `lobby`: QR y «Escanéenlo y empiecen» (lleva a `invertir.html`, con `demo=1` en modo de prueba), cuántos ya están en la puja de los invitados, quiénes faltan por llegar y, ya con todos, la cuenta atrás de 2 minutos para que empiece sola la primera puja.
 - `puja`: ronda, lote, pista y «x de y ya enviaron».
 - `revelada`: ganador y monto.
-- `abierta`: dueño, qué le tocó y, durante la pausa de catafixia, la cuenta atrás de 1 minuto; después, que espera a que pulse «Listo para continuar».
+- `abierta`: dueño, qué le tocó y, durante la pausa de catafixia, la cuenta atrás de 30 segundos; después, que espera a que pulse «Listo para continuar».
 - `cartas`: lista de eventos de la ronda (una por renglón, con dueño, objetivo y detalle; las «Sin efecto» se distinguen) y cuántos ya están listos.
 - `acciones`: cuenta atrás de 5 minutos y, si las hubo, la lista de eventos de la ronda.
 - `espera`: «La siguiente puja está por comenzar» con la cuenta atrás de 2 minutos.

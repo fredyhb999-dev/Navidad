@@ -12,7 +12,7 @@ Están en `SUB` (`assets/subasta-datos.js`):
 | `tasa` | 258 | SnowCoins por cada punto |
 | `minimo` | 100 | Puja mínima en SnowCoins |
 | `robo` | 516 | Lo que quita la carta Avaricia |
-| `pausaCatafixiaMs` | 60000 | Pausa fija tras cambiar por una caja de catafixia (1 minuto) |
+| `pausaCatafixiaMs` | 30000 | Pausa fija tras cambiar por una caja de catafixia (30 segundos) |
 | `accionesMs` | 300000 | Tiempo de las acciones en vivo (5 minutos) |
 | `esperaMs` | 120000 | Tiempo entre rondas antes de la siguiente puja (2 minutos) |
 | `inicioMs` | 120000 | Tiempo desde que llegan todos a la puja hasta que empieza sola la primera (2 minutos) |
@@ -58,7 +58,7 @@ Están en `SUB` (`assets/subasta-datos.js`):
 | `lobby` | Los invitados entran, ven su cartera y registran su llegada. Cuando llegan todos se fija la hora: la primera puja empieza sola 2 minutos después. «Comenzar la primera puja» se activa al estar todos y la adelanta. |
 | `puja` | El lote actual está en juego y las pujas están abiertas. Se cierra sola cuando ya decidieron todos los habilitados, o con la emergencia «Cerrar puja». |
 | `revelada` | El ganador ya pagó y tiene el lote cerrado. Solo él decide su catafixia en su celular. Emergencia: «Que se quede con su regalo». |
-| `abierta` | El ganador ya decidió y el regalo se abre. Si cambió por una caja hay una pausa fija de 1 minuto antes de habilitar «Listo para continuar»; si se quedó con su lote, se habilita al momento. Emergencias: «Dar por listo» y «Saltar espera» (solo con la pausa activa). |
+| `abierta` | El ganador ya decidió y el regalo se abre. Si cambió por una caja hay una pausa fija de 30 segundos antes de habilitar «Listo para continuar»; si se quedó con su lote, se habilita al momento. Emergencias: «Dar por listo» y «Saltar espera» (solo con la pausa activa). |
 | `cartas` | Momento de las cartas: se ejecutan y muestran las automáticas y las vencidas; cada integrante con cartas de poder disponibles puede usar las que quiera y pulsa «Ya estoy listo». Emergencia: «Cerrar el momento de las cartas». |
 | `acciones` | 5 minutos de acciones en vivo. La tele marca la cuenta atrás; al llegar a cero sigue sola. Emergencia: «Saltar espera». |
 | `espera` | 2 minutos antes de la siguiente puja. La tele marca la cuenta atrás; al llegar a cero empieza sola la siguiente puja. Emergencia: «Saltar espera». |
@@ -85,7 +85,7 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 - En cuanto gana un lote, el ganador elige en su celular entre «Cambia tu regalo» (lo cambia por una caja de catafixia sin dueño, elegida al azar por la app) o «Me quedo con mi regalo». No se elige caja por número.
 - Si se lo queda, el lote se abre y se muestra su contenido; «Listo para continuar» se habilita al momento.
-- Si cambia su regalo: la caja que le toca pasa a ser suya y se abre; el lote que ganó se convierte en una caja de catafixia sin dueño, con frases nuevas, disponible para los siguientes ganadores. Hay una pausa fija de 1 minuto antes de habilitar «Listo para continuar»; en la tele se ve el regalo abierto y la cuenta atrás.
+- Si cambia su regalo: la caja que le toca pasa a ser suya y se abre; el lote que ganó se convierte en una caja de catafixia sin dueño, con frases nuevas, disponible para los siguientes ganadores. Hay una pausa fija de 30 segundos antes de habilitar «Listo para continuar»; en la tele se ve el regalo abierto y la cuenta atrás.
 - Siempre hay cajas de catafixia: si por alguna razón no quedara ninguna libre, la app crea una nueva para el cambio.
 - El cambio no mueve SnowCoins. La decisión se toma una sola vez.
 - Cuando el ganador pulsa «Listo para continuar», empieza el momento de las cartas. Si no está listo tras la pausa, sigue esperando a que pulse.
@@ -135,7 +135,7 @@ Están en `SUB` (`assets/subasta-datos.js`):
 
 ## Cuentas regresivas y avance solo
 
-- Los relojes se ven solo en la tele: 1 minuto de pausa de catafixia (`abierta`), 5 minutos de acciones en vivo (`acciones`) y 2 minutos entre rondas (`espera`).
+- Los relojes se ven solo en la tele: 30 segundos de pausa de catafixia (`abierta`), 5 minutos de acciones en vivo (`acciones`) y 2 minutos entre rondas (`espera`).
 - En el celular el ganador ve su botón «Listo para continuar» bloqueado sin reloj. Los celulares, la consola y el mando no muestran números de espera; en `espera` dicen «La siguiente puja está por comenzar».
 - La primera puja empieza sola 2 minutos después de que llegue el último invitado a la puja (ver «Llegadas y comienzo de la primera puja»); «Comenzar la primera puja» la adelanta. Las siguientes empiezan solas al llegar a cero.
 - Las fechas límite viven en el estado de la subasta (`pausaCatafixiaHasta`, `accionesHasta`, `esperaHasta`) o, para la primera puja, en el documento de llegadas (`hastaInicio` y `hasta`). Cualquier pantalla abierta llama a `sbAutoSiToca` y, si toca, `sbAuto` aplica la transición vencida una sola vez mediante una transacción. La tele, la consola y el mando llaman además a `sbRevisarInicio`, que fija la hora de inicio cuando están todos y abre la primera puja cuando vence.

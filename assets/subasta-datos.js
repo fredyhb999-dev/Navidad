@@ -9,7 +9,7 @@ const SUB = {
   tasa: 258,              // SnowCoins por punto
   minimo: 100,            // puja mínima
   robo: 516,              // lo que quita Avaricia
-  pausaCatafixiaMs: 60000, // pausa tras cambiar por una caja
+  pausaCatafixiaMs: 30000, // pausa tras cambiar por una caja
   accionesMs: 300000,      // 5 minutos para las acciones en vivo
   esperaMs: 120000,        // 2 minutos antes de la siguiente puja
   inicioMs: 120000,        // 2 minutos desde que llegan todos para abrir la primera puja
